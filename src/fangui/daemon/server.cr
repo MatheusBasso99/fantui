@@ -27,6 +27,7 @@ module Fangui
         saved = @store.load
         @curve = Curve.new(saved.curve)
         @controller = Controller.new(@hardware, @curve, can_write)
+        @controller.set_delays(saved.delay_up, saved.delay_down)
         @controller.deactivate unless saved.active?
         @own_uid = LibUser.geteuid
       end
@@ -94,10 +95,21 @@ module Fangui
           return Response.new(false, "invalid curve") unless levels && Curve.valid?(levels)
           @controller.replace_curve(levels)
           persist
+        when "set_delay"
+          return Response.new(false, "invalid delay (0–#{Controller::MAX_DELAY} seconds)") unless delays(request)
+          persist
         else
           return Response.new(false, "unknown command '#{request.command}'")
         end
         Response.new(true, status: @controller.status)
+      end
+
+      # Applies the delays of a `set_delay` request; false if they are not valid.
+      private def delays(request : Request) : Bool
+        up, down = request.delay_up, request.delay_down
+        return false unless up && down && Controller.valid_delay?(up) && Controller.valid_delay?(down)
+        @controller.set_delays(up, down)
+        true
       end
 
       def handle_line(line : String?) : Response
@@ -135,7 +147,8 @@ module Fangui
       end
 
       private def persist : Nil
-        @store.save(StateStore::State.new(@controller.active?, @curve.levels.dup))
+        @store.save(StateStore::State.new(@controller.active?, @curve.levels.dup,
+          @controller.delay_up, @controller.delay_down))
       rescue ex : File::Error
         log("could not save #{@store.path}: #{ex.message}")
       end

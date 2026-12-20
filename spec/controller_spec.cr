@@ -125,21 +125,21 @@ describe Fangui::Controller do
 
       backend.temperature = 35.0
       controller.tick(1.0) # smoothed to ~42°C: still the 50°C column
-      controller.step_down_column.should be_nil
+      controller.pending_column.should be_nil
       controller.tick(1.0) # ~39°C: below 40°C, the delay starts
       controller.active_column.should eq(2)
-      controller.step_down_column.should eq(1)
-      controller.step_down_in.should eq(Fangui::Controller::STEP_DOWN_DELAY)
+      controller.pending_column.should eq(1)
+      controller.pending_in.should eq(Fangui::Controller::DEFAULT_DELAY_DOWN)
 
       4.times { controller.tick(1.0) }
       controller.active_column.should eq(2)
-      controller.step_down_in.should eq(1.0)
+      controller.pending_in.should eq(1.0)
       controller.tick(1.0)
       controller.active_column.should eq(1)
       controller.state.should eq(Fangui::Controller::State::Auto)
       backend.value("F0Md").should eq(0.0) # back to macOS
-      controller.step_down_column.should be_nil
-      controller.step_down_in.should be_nil
+      controller.pending_column.should be_nil
+      controller.pending_in.should be_nil
     end
 
     it "steps up at once" do
@@ -158,12 +158,80 @@ describe Fangui::Controller do
       controller.tick(1.0)
       backend.temperature = 38.0
       controller.tick(1.0)
-      controller.step_down_column.should eq(1)
+      controller.pending_column.should eq(1)
       backend.temperature = 41.0
       controller.tick(1.0)
-      controller.step_down_column.should be_nil
+      controller.pending_column.should be_nil
       controller.active_column.should eq(2)
       backend.writes.count { |write| write == {"F0Md", 0.0} }.should eq(0) # never handed back
+    end
+  end
+
+  describe "a custom delay (/delay)" do
+    levels = [nil, nil, 10, 30, 100, 100, 100, 100, 100] of Int32?
+
+    it "waits before following the temperature up, with a countdown" do
+      backend, controller = controller(35.0, levels)
+      controller.set_delays(3, 5)
+      controller.tick(1.0)
+      backend.temperature = 45.0
+      controller.tick(1.0) # ~38°C
+      controller.tick(1.0) # ~41°C: in the 50°C column, the delay starts
+      controller.active_column.should eq(1)
+      controller.pending_column.should eq(2)
+      controller.pending_in.should eq(3.0)
+      controller.state.should eq(Fangui::Controller::State::Auto)
+
+      2.times { controller.tick(1.0) }
+      controller.active_column.should eq(1)
+      controller.pending_in.should eq(1.0)
+      controller.tick(1.0)
+      controller.active_column.should eq(2)
+      controller.pending_column.should be_nil
+      controller.state.should eq(Fangui::Controller::State::Curve)
+    end
+
+    it "ignores a spike shorter than the delay" do
+      backend, controller = controller(39.0, levels)
+      controller.set_delays(3, 5)
+      controller.tick(1.0)
+      backend.temperature = 41.0
+      2.times { controller.tick(1.0) }
+      controller.pending_column.should eq(2)
+      backend.temperature = 39.0
+      controller.tick(1.0)
+      controller.pending_column.should be_nil
+      controller.active_column.should eq(1)
+      backend.writes.count { |write| write == {"F0Md", 1.0} }.should eq(0) # never taken
+    end
+
+    it "follows a steady climb after one delay, not one per column" do
+      backend, controller = controller(35.0, levels)
+      controller.set_delays(4, 5)
+      controller.tick(1.0)
+      backend.temperature = 75.0
+      # 3°C/s: 41°C on the 2nd tick, then a new column every ~3 s
+      6.times { controller.tick(1.0) }
+      controller.active_column.should eq(Fangui::Curve.column_of(controller.effective_temperature || 0.0))
+      (controller.active_column || 0).should be > 2
+    end
+
+    it "reacts at once in both directions with no delay" do
+      backend, controller = controller(45.0, levels)
+      controller.set_delays(0, 0)
+      controller.tick(1.0)
+      backend.temperature = 35.0
+      controller.tick(1.0)
+      controller.tick(1.0) # ~39°C
+      controller.active_column.should eq(1)
+      controller.pending_column.should be_nil
+    end
+
+    it "keeps the delays within 0..MAX_DELAY and reports them" do
+      _, controller = controller(45.0, levels)
+      controller.set_delays(-4, 999)
+      controller.status.delay_up.should eq(0)
+      controller.status.delay_down.should eq(Fangui::Controller::MAX_DELAY)
     end
   end
 
@@ -212,6 +280,6 @@ describe Fangui::Controller do
     status.temperatures.control.should eq(controller.temperatures.control)
     status.targets.should eq(controller.targets)
     status.can_write?.should be_true
-    status.step_down_column.should be_nil
+    status.pending_column.should be_nil
   end
 end

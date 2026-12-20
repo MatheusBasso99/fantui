@@ -20,6 +20,11 @@ describe Fangui::TUI::Keys do
                                            Fangui::TUI::KeyCode::Home, Fangui::TUI::KeyCode::End])
   end
 
+  it "parses Page Up / Page Down and Tab" do
+    codes("\e[5~\e[6~\t").should eq([Fangui::TUI::KeyCode::PageUp, Fangui::TUI::KeyCode::PageDown,
+                                     Fangui::TUI::KeyCode::Tab])
+  end
+
   it "treats a lone ESC as Escape" do
     codes("\e").should eq([Fangui::TUI::KeyCode::Escape])
   end

@@ -47,7 +47,7 @@ in the style of `mactop`. The SMC logic and the look come from
 
 ```
   fangui  Apple M4 · 1 fan · 1000–4900 RPM                                           CURVE 20%
-╭─ Fan ────────────────────────╮╭─ Temperatures ───────────────╮╭─ Control ────────────────────╮
+╭─ Fan ────────────────────────╮╭─ Temperatures ───────────────╮╭─ Control · delay ↑0s ↓5s ────╮
 │ 1639 RPM                     ││ CPU      55.8°C  max 57°     ││ State   fangui curve         │
 │ ▕████░░░░░░░░░░░░░░░░░░▏ 16% ││ GPU      50.3°C              ││ Now     60°C → 20%           │
 │ range 1000–4900              ││ Memory   44.3°C              ││ Target  1764 RPM             │
@@ -90,9 +90,11 @@ Auto ┤━━━━━━━━○━━━━━━━━━○━━━━━
     maximum; on an M4 with 1000–4900 RPM, 30% = 2170 RPM).
 - **Curve temperature:** the hotter of the CPU average and the GPU average,
   smoothed (at most 3°C/s, as in CurveFan). The curve always ends up on the
-  column the temperature is in: going up is immediate, and going down waits
-  5 seconds, so a 1–2 s spike does not flip the fan between manual and macOS.
-  During that wait the Control card counts down: `Now 50°C → 10%  Auto in 3s`.
+  column the temperature is in, after the temperature has held there for the
+  **delay**: by default going up is immediate and going down waits 5 seconds,
+  so a 1–2 s dip does not flip the fan between manual and macOS. `/delay`
+  changes both waits (see [Delay](#delay)). During a wait the Control card
+  counts down: `Now 50°C → 10%  Auto in 3s`.
 - **RPM:** moves toward the target by at most 600 RPM/s (as in CurveFan).
 
 Sensors are found by reading every SMC key (`Tp*`/`Te*` = CPU, `Tg*` = GPU,
@@ -130,21 +132,92 @@ in v0.1).
 
 ### Commands
 
-| Command  | What it does                                                                         |
-| -------- | ------------------------------------------------------------------------------------ |
-| `/vim`   | turns vim mode on/off — shows `vim mode (activated)` / `(deactivated)`, and is saved |
-| `/reset` | restores the default curve                                                           |
-| `/help`  | shows the help                                                                       |
-| `/quit`  | quits (also `/q`, `:q`, `:wq`)                                                       |
+| Command                       | What it does                                                                         |
+| ----------------------------- | ------------------------------------------------------------------------------------ |
+| `/theme [name]`               | picks a color theme from a list with a live preview, or applies the one named        |
+| `/layout [name]`              | picks what the editor shows, or applies the layout named                             |
+| `/delay [up\|down] [seconds]` | how long a temperature must hold before the fan follows it (also `/buffer`)          |
+| `/vim`                        | turns vim mode on/off — shows `vim mode (activated)` / `(deactivated)`, and is saved |
+| `/reset`                      | restores the default curve                                                           |
+| `/help`                       | shows the help                                                                       |
+| `/quit`                       | quits (also `/q`, `:q`, `:wq`)                                                       |
 
-Every change to the curve goes straight to the daemon
+While you type a command the footer lists the ones that match, and `Tab`
+completes the name.
+
+`/theme`, `/layout` and `/delay` without an argument open a **picker**: `↑`/`↓`
+(or `Tab`, `PgUp`/`PgDn`, `Home`/`End`) move, typing filters the list, `Enter`
+applies and saves, `Esc` cancels and puts the previous choice back. In vim mode
+`j`/`k` move and `/` starts the filter. The screen behind the picker shows the
+highlighted theme or layout right away, and the right side of the picker shows
+an example of it.
+
+### Themes
+
+`/theme` offers 103 themes: `fangui` (the classic look, on your terminal's own
+background) and the 102 palettes of the
+[wavellite](https://sol-vin.github.io/wavellite/) catalog, with their names and
+colors — Warm Paper, Monokai, Trash80, Solarized Dark, Catppuccin Mocha, Tokyo
+Midnight, Pico-8 and so on. `/theme monokai` or `/theme solarized dark` applies
+one directly; a partial name such as `/theme solar` opens the picker filtered.
+
+A catalog palette has no "cool / warm / hot" colors, so fangui picks them: its
+green, orange and red when it has them, otherwise its coolest color, a neutral
+and its warmest (or brightest) one. Colors too faint to read on the theme's
+background fall back to its text color. Themes need a terminal with 24-bit
+color to look right; on others the nearest of the 256 xterm colors is used.
+
+### Layouts
+
+| Layout    | Shows                                                    | Smallest terminal |
+| --------- | -------------------------------------------------------- | ----------------- |
+| `default` | the three cards on top, the curve below                  | 72×24             |
+| `full`    | cards, curve and the history                             | 72×28             |
+| `curve`   | the curve only (title and key hints stay)                | 60×18             |
+| `compact` | one status line and the curve                            | 72×19             |
+| `side`    | the curve with the cards stacked in a sidebar            | 104×21            |
+| `stats`   | cards and a tall history, no curve                       | 72×15             |
+| `zen`     | nothing but the curve: no title, no key hints            | 50×16             |
+
+The **history** is the curve temperature and the fan speed since the editor
+opened, one column every 2 seconds, newest on the right. The keys and commands
+work the same in every layout, including the ones that hide their hints.
+
+### Delay
+
+The delay is how many seconds the temperature must stay away from the current
+column before the fan follows it — a buffer against short spikes and dips.
+
+```
+/delay 10         both directions: wait 10 s
+/delay up 3       heating up: wait 3 s before the fan speeds up
+/delay down 20    cooling down: wait 20 s before it slows down
+/delay            pick from a list (any value from 0 to 120 can be typed)
+```
+
+The defaults are `up 0` (react at once) and `down 5`. The wait does not start
+over when the temperature crosses further columns in the same direction, so a
+steady climb is followed after one delay, not one per column; it does start
+over if the temperature comes back. The thermal guard (105°C) never waits. The
+Control card shows the delays (`delay ↑3s ↓20s`) and the countdown.
+
+With the daemon installed the delays live in the daemon, like the curve, and
+keep applying after the editor closes.
+
+### Saved settings
+
+Every change to the curve or the delay goes straight to the daemon
 (`/Library/Application Support/fangui/state.json`) and is also saved in
-`~/.config/fangui/config.json`, along with vim mode:
+`~/.config/fangui/config.json`, along with vim mode, the theme and the layout:
 
 ```json
 {
   "vim_mode": true,
-  "curve": [null, null, null, 20, 40, 60, 80, 100, 100]
+  "theme": "monokai",
+  "layout": "full",
+  "curve": [null, null, null, 20, 40, 60, 80, 100, 100],
+  "delay_up": 0,
+  "delay_down": 5
 }
 ```
 
@@ -212,8 +285,8 @@ src/fangui/curve.cr       step curve (temperature columns × levels)
 src/fangui/controller.cr  applies the curve every second, hands back to macOS
 src/fangui/daemon/        daemon (socket, state, launchd install/uninstall)
 src/fangui/config.cr      ~/.config/fangui/config.json
-src/fangui/tui/           raw terminal, keys, canvas, colors
-src/fangui/ui/            screen, chart, app (keys/commands), session, loop
+src/fangui/tui/           raw terminal, keys, canvas, colors, themes
+src/fangui/ui/            screen, layouts, chart, pickers, app (keys/commands), session, loop
 bench/                    daemon memory benchmark
 packaging/homebrew/       Homebrew formula (for the tap)
 ```
@@ -225,7 +298,9 @@ tap; the steps for a new version are at the top of that file.
 ## Credits
 
 SMC access, decoding, the unlock/restore sequence, rate limits and the look are
-ported from [CurveFan](https://github.com/BeastOrange/CurveFan) (MIT) — see
+ported from [CurveFan](https://github.com/BeastOrange/CurveFan) (MIT). The
+theme names and palettes come from the color catalog of
+[wavellite](https://github.com/sol-vin/wavellite) (MIT). See
 `THIRD_PARTY_NOTICES.md`.
 
 ## License

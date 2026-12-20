@@ -22,6 +22,47 @@ module Fangui
         gray_error < cube_error ? 232 + gray : cube_index
       end
 
+      # This color moved `amount` (0..1) of the way towards `other`.
+      def mix(other : RGB, amount : Float64) : RGB
+        blend = ->(from : UInt8, to : UInt8) { (from.to_f + (to.to_f - from.to_f) * amount).round.clamp(0.0, 255.0).to_u8 }
+        RGB.new(blend.call(r, other.r), blend.call(g, other.g), blend.call(b, other.b))
+      end
+
+      # WCAG relative luminance (0 = black, 1 = white).
+      def luminance : Float64
+        linear = ->(value : UInt8) do
+          channel = value / 255.0
+          channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
+        end
+        0.2126 * linear.call(r) + 0.7152 * linear.call(g) + 0.0722 * linear.call(b)
+      end
+
+      # WCAG contrast ratio against `other` (1 = same, 21 = black on white).
+      def contrast(other : RGB) : Float64
+        lighter, darker = {luminance, other.luminance}.minmax.reverse
+        (lighter + 0.05) / (darker + 0.05)
+      end
+
+      # Hue in degrees (0 = red, 120 = green, 240 = blue); 0 for grays.
+      def hue : Float64
+        high, low = {r, g, b}.max.to_f, {r, g, b}.min.to_f
+        delta = high - low
+        return 0.0 if delta.zero?
+        sector = if high == r
+                   ((g.to_f - b.to_f) / delta) % 6
+                 elsif high == g
+                   (b.to_f - r.to_f) / delta + 2
+                 else
+                   (r.to_f - g.to_f) / delta + 4
+                 end
+        sector * 60
+      end
+
+      def saturation : Float64
+        high = {r, g, b}.max.to_f
+        high.zero? ? 0.0 : (high - {r, g, b}.min) / high
+      end
+
       private def distance(red : Int32, green : Int32, blue : Int32) : Int32
         (red - r.to_i) ** 2 + (green - g.to_i) ** 2 + (blue - b.to_i) ** 2
       end
@@ -44,36 +85,86 @@ module Fangui
       end
     end
 
-    # Palette taken from CurveFan's SwiftUI look (macOS dark-mode system
-    # colors): accent-blue curve, secondary-gray grid and labels, green /
-    # orange / red for temperatures and control state.
-    module Theme
-      ACCENT    = RGB.hex(0x0A84FF)
-      GREEN     = RGB.hex(0x30D158)
-      ORANGE    = RGB.hex(0xFF9F0A)
-      RED       = RGB.hex(0xFF453A)
-      PURPLE    = RGB.hex(0xBF5AF2)
-      TEXT      = RGB.hex(0xF2F2F7)
-      SECONDARY = RGB.hex(0x8E8E93)
-      BORDER    = RGB.hex(0x48484A)
-      GRID      = RGB.hex(0x2C2C2E)
-      INK       = RGB.hex(0x1C1C1E)
-      # accent at 14% / 24% over a dark background (CurveFan's area fill).
-      AREA     = RGB.hex(0x172839)
-      SELECTED = RGB.hex(0x18344F)
+    # What a message or a state means; every theme gives it a color.
+    enum Tone
+      Ok
+      Warn
+      Error
+      Special
+    end
 
-      PLAIN = Style.new
-
-      def self.fg(color : RGB, bold = false) : Style
-        Style.new(fg: color, bold: bold)
+    # The colors of one theme. `bg` is `nil` when the terminal's own
+    # background shows through (the classic fangui look).
+    record Palette,
+      id : String,
+      name : String,
+      bg : RGB?,
+      panel : RGB, # background of overlays (help, pickers)
+      text : RGB,
+      dim : RGB, # labels and secondary text
+      border : RGB,
+      grid : RGB,
+      accent : RGB,  # the curve, keys, the selection
+      ok : RGB,      # cool temperatures, macOS in control
+      warn : RGB,    # warm temperatures, attention
+      hot : RGB,     # hot temperatures, errors
+      special : RGB, # mode badges
+      area : RGB,    # fill under the curve
+      selected : RGB do
+      # The style every cell starts with.
+      def base : Style
+        Style.new(bg: bg)
       end
 
       # CurveFan's `TempFormatter.color(for:)`.
-      def self.temperature(value : Float64?) : RGB
-        return SECONDARY unless value
-        return GREEN if value < 50
-        return ORANGE if value < 80
-        RED
+      def temperature(value : Float64?) : RGB
+        return dim unless value
+        return ok if value < 50
+        return warn if value < 80
+        hot
+      end
+
+      def tone(tone : Tone) : RGB
+        case tone
+        in .ok?      then ok
+        in .warn?    then warn
+        in .error?   then hot
+        in .special? then special
+        end
+      end
+
+      # Text color that reads best on top of a filled `color`.
+      def on(color : RGB) : RGB
+        {bg || panel, text}.max_by(&.contrast(color))
+      end
+
+      # A filled badge.
+      def pill(color : RGB) : Style
+        Style.new(fg: on(color), bg: color, bold: true)
+      end
+
+      # Text inside an overlay.
+      def overlay(color : RGB = text, bold = false) : Style
+        Style.new(fg: color, bg: panel, bold: bold)
+      end
+    end
+
+    module Theme
+      PLAIN = Style.new
+
+      # The classic look, taken from CurveFan's SwiftUI palette (macOS
+      # dark-mode system colors) on the terminal's own background.
+      DEFAULT = Palette.new(
+        id: "fangui", name: "fangui", bg: nil,
+        panel: RGB.hex(0x1C1C1E), text: RGB.hex(0xF2F2F7), dim: RGB.hex(0x8E8E93),
+        border: RGB.hex(0x48484A), grid: RGB.hex(0x2C2C2E), accent: RGB.hex(0x0A84FF),
+        ok: RGB.hex(0x30D158), warn: RGB.hex(0xFF9F0A), hot: RGB.hex(0xFF453A),
+        special: RGB.hex(0xBF5AF2),
+        # accent at 14% / 24% over a dark background (CurveFan's area fill).
+        area: RGB.hex(0x172839), selected: RGB.hex(0x18344F))
+
+      def self.fg(color : RGB, bold = false) : Style
+        Style.new(fg: color, bold: bold)
       end
 
       def self.truecolor? : Bool

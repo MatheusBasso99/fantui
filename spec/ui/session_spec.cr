@@ -33,6 +33,11 @@ describe Fangui::UI::RemoteSession do
       session.curve_changed(curve).should be_nil
       server.controller.status.curve.should eq(curve)
 
+      session.delay_changed(4, 9).should be_nil
+      server.controller.delay_up.should eq(4)
+      session.status.delay_down.should eq(9)
+      session.delay_changed(4, 999).to_s.should contain("invalid delay")
+
       client.stop
       session.finish
       server.controller.active?.should be_true

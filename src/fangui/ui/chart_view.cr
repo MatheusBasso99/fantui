@@ -26,7 +26,8 @@ module Fangui
         w >= MIN_WIDTH && h >= MIN_HEIGHT
       end
 
-      def initialize(@canvas : Canvas, @x : Int32, @y : Int32, @w : Int32, @h : Int32)
+      def initialize(@canvas : Canvas, @x : Int32, @y : Int32, @w : Int32, @h : Int32,
+                     @theme : Palette = Theme::DEFAULT)
         @left = @x + LABEL_WIDTH # left border column
         @right = @x + @w - 1     # right border column
         @top = @y + 1            # top border row (row @y holds the marker label)
@@ -94,30 +95,30 @@ module Fangui
           next unless frame.curve[column]
           row = row_for(frame.curve[column])
           @canvas.tint(column_start(column), row + 1, column_end(column) - column_start(column) + 1,
-            @inner_bottom - row, Theme::AREA)
+            @inner_bottom - row, @theme.area)
         end
         start = column_start(frame.selected)
         @canvas.tint(start, @inner_top, column_end(frame.selected) - start + 1,
-          @inner_bottom - @inner_top + 1, Theme::SELECTED)
+          @inner_bottom - @inner_top + 1, @theme.selected)
       end
 
       private def draw_grid : Nil
-        grid = Theme.fg(Theme::GRID)
+        grid = Theme.fg(@theme.grid)
         Curve::LEVELS.size.times do |index|
           @canvas.hline(@left + 1, level_row(index), @inner_width, '┈', grid)
         end
       end
 
       private def draw_border(frame : Frame) : Nil
-        border = Theme.fg(Theme::BORDER)
+        border = Theme.fg(@theme.border)
         @canvas.box(@left, @top, @right - @left + 1, @bottom - @top + 1, border,
-          "Fan curve", Theme.fg(Theme::SECONDARY))
+          "Fan curve", Theme.fg(@theme.dim))
 
         selected_level = frame.curve[frame.selected]
         Curve::LEVELS.each_with_index do |level, index|
           row = level_row(index)
           @canvas.put(@left, row, '┤', border)
-          style = level == selected_level ? Theme.fg(Theme::ACCENT, bold: true) : Theme.fg(Theme::SECONDARY)
+          style = level == selected_level ? Theme.fg(@theme.accent, bold: true) : Theme.fg(@theme.dim)
           label = Curve.level_label(level)
           @canvas.text(@left - 1 - label.size, row, label, style)
         end
@@ -129,13 +130,14 @@ module Fangui
         tick = tick_x(column)
         @canvas.put(tick, @bottom, '┬', border)
         label = Curve.label(column)
-        label = label.sub("°C", "") if column_end(column) - column_start(column) + 1 < label.size + 1
+        # Narrow columns: every label loses its unit, or the last two would touch.
+        label = label.sub("°C", "") if @inner_width // Curve::COLUMNS < 8
         style = if column == frame.selected
-                  Style.new(fg: Theme::INK, bg: Theme::ACCENT, bold: true)
+                  @theme.pill(@theme.accent)
                 elsif column == frame.active_column
-                  Theme.fg(Theme.temperature(frame.temperature), bold: true)
+                  Theme.fg(@theme.temperature(frame.temperature), bold: true)
                 else
-                  Theme.fg(Theme::SECONDARY)
+                  Theme.fg(@theme.dim)
                 end
         start = (tick - (label.size - 1) // 2).clamp(@x, @right - label.size + 1)
         @canvas.text(start, @bottom + 1, label, style)
@@ -145,7 +147,7 @@ module Fangui
       private def draw_marker(temperature : Float64?) : Nil
         return unless temperature
         x = temperature_x(temperature)
-        color = Theme.temperature(temperature)
+        color = @theme.temperature(temperature)
         (@inner_top..@inner_bottom).each do |row|
           @canvas.put(x, row, '┊', Theme.fg(color))
         end
@@ -158,7 +160,7 @@ module Fangui
       # Each column's level runs across its range; the riser to the next
       # level stands on the tick where the range ends.
       private def draw_line(curve : Curve) : Nil
-        line = Theme.fg(Theme::ACCENT, bold: true)
+        line = Theme.fg(@theme.accent, bold: true)
         Curve::COLUMNS.times do |column|
           row = row_for(curve[column])
           start = column_start(column)
@@ -186,10 +188,10 @@ module Fangui
           row = row_for(level)
           tick = tick_x(column)
           if column == frame.selected
-            @canvas.put(tick, row, '◉', Theme.fg(Theme::TEXT, bold: true))
+            @canvas.put(tick, row, '◉', Theme.fg(@theme.text, bold: true))
             draw_point_label(frame.curve, column, row, tick)
           else
-            @canvas.put(tick, row, level ? '●' : '○', Theme.fg(Theme::ACCENT, bold: true))
+            @canvas.put(tick, row, level ? '●' : '○', Theme.fg(@theme.accent, bold: true))
           end
         end
       end
@@ -204,7 +206,7 @@ module Fangui
         covers_riser = following != row && (label_row < row) == (following < row)
         start = covers_riser ? tick - label.size : tick - (label.size - 1) // 2
         @canvas.text(start.clamp(@left + 1, @right - label.size), label_row, label,
-          Theme.fg(Theme::TEXT, bold: true))
+          Theme.fg(@theme.text, bold: true))
       end
     end
   end

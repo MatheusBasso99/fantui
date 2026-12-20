@@ -49,15 +49,18 @@ module Fangui
 
       private def handle(event : Key | Event) : Nil
         case event
-        in Key   then @app.handle(event)
-        in Event then @app.request_quit if event.quit?
+        in Key then @app.handle(event)
+        in Event
+          @app.request_quit if event.quit?
+          @app.record_sample if event.tick?
         end
       end
 
       private def render : Nil
         width, height = @terminal.size
-        canvas = Canvas.new(width, height)
-        Screen.new(canvas, @app.state).draw
+        state = @app.state
+        canvas = Canvas.new(width, height, state.theme.base)
+        Screen.new(canvas, state).draw
         @terminal.write(canvas.to_ansi(@truecolor))
       end
 

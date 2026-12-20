@@ -19,12 +19,15 @@ module Fangui
     struct Request
       include JSON::Serializable
 
-      COMMANDS = %w[status start stop set_curve]
+      COMMANDS = %w[status start stop set_curve set_delay]
 
       getter command : String
       getter curve : Array(Int32?)?
+      getter delay_up : Int32?
+      getter delay_down : Int32?
 
-      def initialize(@command : String, @curve : Array(Int32?)? = nil)
+      def initialize(@command : String, @curve : Array(Int32?)? = nil,
+                     @delay_up : Int32? = nil, @delay_down : Int32? = nil)
       end
     end
 
@@ -64,6 +67,13 @@ module Fangui
 
       def apply_curve(levels : Array(Int32?)) : Status
         call(Request.new("set_curve", levels))
+      end
+
+      def apply_delay(up : Int32, down : Int32) : Status
+        call(Request.new("set_delay", delay_up: up, delay_down: down))
+      rescue ex : Error
+        raise ex unless ex.message.to_s.includes?("unknown command")
+        raise Error.new("this daemon is too old for /delay: update it with sudo fangui install")
       end
 
       def reachable? : Bool

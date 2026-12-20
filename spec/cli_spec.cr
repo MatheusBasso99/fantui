@@ -17,13 +17,14 @@ describe Fangui::CLI do
     report.should contain("curve on")
     report.should contain("temperature  39.2°C")
     report.should contain("column       50°C → 10%")
+    report.should contain("delay        heating 0s, cooling 5s")
     report.should_not contain("update")
   end
 
   it "counts down to the lower level while the step-down delay runs" do
     pending = status
-    pending.step_down_column = 1
-    pending.step_down_in = 4.2
+    pending.pending_column = 1
+    pending.pending_in = 4.2
     Fangui::CLI.describe(pending, :status).should contain("50°C → 10% (Auto in 5s)")
   end
 

@@ -9,11 +9,13 @@ module Fangui
     MAX_TEMPERATURE_CHANGE_PER_SECOND =   3.0
     # Above this (°C) fangui always hands the fans back to macOS.
     THERMAL_GUARD = 105.0
-    # Seconds the temperature must stay in a lower column before the curve
-    # follows it down; going up is immediate. The curve always ends up on
-    # the temperature's own column — this only keeps a 1-2 s spike from
-    # flipping the fan between manual and macOS.
-    STEP_DOWN_DELAY = 5.0
+    # Seconds the temperature must stay away from the current column before
+    # the curve follows it: one delay for heating up, one for cooling down
+    # (`/delay`). The curve always ends up on the temperature's own column —
+    # this only keeps a short spike or dip from moving the fan.
+    DEFAULT_DELAY_UP   =   0
+    DEFAULT_DELAY_DOWN =   5
+    MAX_DELAY          = 120
 
     enum State
       Monitor   # cannot write to the SMC (not root): only shows what it would do
@@ -30,8 +32,10 @@ module Fangui
     getter temperatures = Temperatures.new(nil, nil, nil, nil)
     getter effective_temperature : Float64?
     getter active_column : Int32?
-    # The lower column the temperature is in while STEP_DOWN_DELAY runs.
-    getter step_down_column : Int32?
+    # The column the temperature is in while a delay runs.
+    getter pending_column : Int32?
+    getter delay_up : Int32 = DEFAULT_DELAY_UP
+    getter delay_down : Int32 = DEFAULT_DELAY_DOWN
     getter state = State::Monitor
     getter error : String?
     getter targets = {} of Int32 => Float64
@@ -40,7 +44,8 @@ module Fangui
     getter? active = true
 
     @controlled = Set(Int32).new
-    @below_for = 0.0
+    @waited = 0.0
+    @pending_rising = false
     @stopped = false
     @last_tick : Time::Instant?
     @wake = Channel(Nil).new(1)
@@ -75,6 +80,17 @@ module Fangui
       poke
     end
 
+    def self.valid_delay?(seconds : Int32?) : Bool
+      !seconds.nil? && 0 <= seconds <= MAX_DELAY
+    end
+
+    # Seconds to wait before following the temperature up / down.
+    def set_delays(up : Int32, down : Int32) : Nil
+      @delay_up = up.clamp(0, MAX_DELAY)
+      @delay_down = down.clamp(0, MAX_DELAY)
+      poke
+    end
+
     def status : Status
       Status.new.tap do |status|
         status.active = active?
@@ -84,8 +100,10 @@ module Fangui
         status.effective_temperature = @effective_temperature
         status.active_column = @active_column
         status.level = level
-        status.step_down_column = @step_down_column
-        status.step_down_in = step_down_in
+        status.pending_column = @pending_column
+        status.pending_in = pending_in
+        status.delay_up = @delay_up
+        status.delay_down = @delay_down
         status.targets = @targets.dup
         status.curve = @curve.levels.dup
         status.error = @error
@@ -121,7 +139,7 @@ module Fangui
       @error = nil
 
       unless raw = @temperatures.control
-        @effective_temperature = @active_column = @step_down_column = nil
+        @effective_temperature = @active_column = @pending_column = nil
         return hand_back(State::NoSensors)
       end
 
@@ -162,9 +180,11 @@ module Fangui
       poke
     end
 
-    # Seconds left before the curve steps down to `step_down_column`.
-    def step_down_in : Float64?
-      (STEP_DOWN_DELAY - @below_for).clamp(0.0, STEP_DOWN_DELAY) if @step_down_column
+    # Seconds left before the curve moves to `pending_column`.
+    def pending_in : Float64?
+      return unless @pending_column
+      delay = (@pending_rising ? @delay_up : @delay_down).to_f
+      (delay - @waited).clamp(0.0, delay)
     end
 
     def self.rate_limited(current : Float64, target : Float64, max_change : Float64) : Float64
@@ -173,22 +193,28 @@ module Fangui
       current + (delta > 0 ? max_change : -max_change)
     end
 
-    # The column the curve uses: the temperature's own column, except that a
-    # lower one takes over only once it has lasted STEP_DOWN_DELAY.
+    # The column the curve uses: the temperature's own column, except that
+    # another one takes over only once the temperature has been away from
+    # the current column, on the same side, for that side's delay. The wait
+    # does not restart when the temperature crosses further columns, so a
+    # steady climb is followed after one delay, not one per column.
     private def follow(temperature : Float64, interval : Float64) : Int32
       target = Curve.column_of(temperature)
       current = @active_column
-      if current.nil? || target >= current
-        @step_down_column = nil
-        @below_for = 0.0
-        return target
-      end
-      @below_for = @step_down_column ? @below_for + interval : 0.0
-      @step_down_column = target
-      return current if @below_for < STEP_DOWN_DELAY
-      @step_down_column = nil
-      @below_for = 0.0
-      target
+      return settle(target) if current.nil? || target == current
+
+      rising = target > current
+      @waited = @pending_column && @pending_rising == rising ? @waited + interval : 0.0
+      @pending_column = target
+      @pending_rising = rising
+      return current if @waited < (rising ? @delay_up : @delay_down)
+      settle(target)
+    end
+
+    private def settle(column : Int32) : Int32
+      @pending_column = nil
+      @waited = 0.0
+      column
     end
 
     private def drive(level : Int32, interval : Float64) : Nil
@@ -248,8 +274,10 @@ module Fangui
     property temperatures : Temperatures = Temperatures.new(nil, nil, nil, nil)
     property effective_temperature : Float64?
     property active_column : Int32?
-    property step_down_column : Int32?
-    property step_down_in : Float64?
+    property pending_column : Int32?
+    property pending_in : Float64?
+    property delay_up : Int32 = Controller::DEFAULT_DELAY_UP
+    property delay_down : Int32 = Controller::DEFAULT_DELAY_DOWN
     property level : Int32?
     property targets : Hash(Int32, Float64) = {} of Int32 => Float64
     property curve : Array(Int32?) = Curve::DEFAULT.dup

@@ -10,8 +10,9 @@ module Fangui
 
       @clip : {Int32, Int32}?
 
-      def initialize(@width : Int32, @height : Int32)
-        @cells = Array(Cell).new(@width * @height, Cell.new(' ', Theme::PLAIN))
+      # `base` is the style of an empty cell (a theme's background).
+      def initialize(@width : Int32, @height : Int32, base : Style = Theme::PLAIN)
+        @cells = Array(Cell).new(@width * @height, Cell.new(' ', base))
       end
 
       # Draws inside the block only land between columns `left` and `right`.

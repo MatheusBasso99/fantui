@@ -1,14 +1,20 @@
 require "../spec_helper"
 
+private def theme(name : String) : Fangui::TUI::Palette
+  Fangui::TUI::Themes.find(name) || raise "no theme #{name}"
+end
+
 private def render(width : Int32, height : Int32, temperature = 57.0, vim = false, demo = false,
-                   daemon = false, active = true)
+                   daemon = false, active = true, layout = Fangui::UI::Layout::Default,
+                   history = Deque(Fangui::UI::Sample).new)
   _, hardware = SpecHelpers.hardware(temperature: temperature)
   curve = Fangui::Curve.new
   controller = Fangui::Controller.new(hardware, curve, true)
   controller.deactivate unless active
   controller.tick
   state = Fangui::UI::ScreenState.new(chip: "Apple M4", demo: demo, vim_mode: vim, curve: curve,
-    selected: 3, status: controller.status, daemon: daemon, command: nil, notice: nil, help: false)
+    selected: 3, status: controller.status, daemon: daemon, command: nil, notice: nil, help: false,
+    layout: layout, history: history)
   canvas = Fangui::TUI::Canvas.new(width, height)
   Fangui::UI::Screen.new(canvas, state).draw
   canvas.to_lines
@@ -73,8 +79,10 @@ describe Fangui::UI::Screen do
 
   it "fits the smallest supported terminal" do
     lines = render(Fangui::UI::Screen::MIN_WIDTH, Fangui::UI::Screen::MIN_HEIGHT)
-    lines.join('\n').should contain("100°C<")
     lines.join('\n').should_not contain("needs a")
+    # narrow columns: the labels drop their unit instead of touching
+    lines[-3].should contain("90    100    100<")
+    render(80, Fangui::UI::Screen::MIN_HEIGHT)[-3].should contain("90°C   100°C  100°C<")
   end
 
   it "asks for a bigger terminal when too small" do
@@ -89,8 +97,8 @@ describe Fangui::UI::Screen do
     status = controller.status
     status.active_column = 2 # came down from above 40°C
     status.level = 10
-    status.step_down_column = 1
-    status.step_down_in = 2.4
+    status.pending_column = 1
+    status.pending_in = 2.4
     state = Fangui::UI::ScreenState.new(chip: "Apple M4", demo: false, vim_mode: false, curve: curve,
       selected: 2, status: status, daemon: true, command: nil, notice: nil, help: false)
     canvas = Fangui::TUI::Canvas.new(110, 34)
@@ -116,5 +124,78 @@ describe Fangui::UI::Screen do
     text = render(110, 34, daemon: true, active: false).join('\n')
     text.should contain("STOPPED · macOS")
     text.should contain("stopped (fangui start)")
+  end
+
+  it "shows the delays on the Control card" do
+    render(110, 30).join('\n').should contain("Control · delay ↑0s ↓5s")
+  end
+
+  describe "layouts" do
+    it "draws every layout at its smallest size, and asks for more below it" do
+      Fangui::UI::Layout.each do |layout|
+        width, height = Fangui::UI::Screen.min_size(layout)
+        text = render(width, height, layout: layout).join('\n')
+        text.should_not contain("fangui needs")
+        render(width - 1, height, layout: layout).join('\n').should contain("fangui needs a #{width}×#{height} terminal")
+      end
+    end
+
+    it "shows only the curve in the curve and zen layouts" do
+      curve = render(100, 30, layout: Fangui::UI::Layout::Curve).join('\n')
+      curve.should contain("Fan curve")
+      curve.should contain("q quit")
+      curve.should_not contain("Temperatures")
+
+      zen = render(100, 30, layout: Fangui::UI::Layout::Zen).join('\n')
+      zen.should contain("Fan curve")
+      zen.should_not contain("q quit")
+      zen.should_not contain("Apple M4")
+    end
+
+    it "sums the cards up in one line in the compact layout" do
+      lines = render(110, 30, layout: Fangui::UI::Layout::Compact)
+      lines[1].should contain("RPM")
+      lines[1].should contain("CPU")
+      lines[1].should contain("60°C → 20%")
+      lines[1].should contain("delay ↑0s ↓5s")
+      lines.join('\n').should_not contain("Temperatures")
+    end
+
+    it "stacks the cards beside the curve in the side layout" do
+      lines = render(120, 30, layout: Fangui::UI::Layout::Side)
+      lines[1].should contain("Fan ─")
+      lines[7].should contain("Temperatures")
+      lines[13].should contain("Control")
+      lines.join('\n').should contain("Fan curve")
+    end
+
+    it "draws the history in the full and stats layouts" do
+      history = Deque(Fangui::UI::Sample).new
+      30.times { |i| history << Fangui::UI::Sample.new(40.0 + i, i / 30.0) }
+      full = render(110, 34, layout: Fangui::UI::Layout::Full, history: history).join('\n')
+      full.should contain("History · last 60s")
+      full.should contain("40–69°C")
+      full.should contain("█")
+      full.should contain("Fan curve")
+
+      stats = render(110, 30, layout: Fangui::UI::Layout::Stats, history: history).join('\n')
+      stats.should contain("History")
+      stats.should_not contain("Fan curve")
+      render(110, 30, layout: Fangui::UI::Layout::Stats).join('\n').should contain("collecting…")
+    end
+  end
+
+  it "paints a theme's background on every cell" do
+    theme = theme("monokai")
+    _, hardware = SpecHelpers.hardware(temperature: 57.0)
+    curve = Fangui::Curve.new
+    controller = Fangui::Controller.new(hardware, curve, true)
+    controller.tick
+    state = Fangui::UI::ScreenState.new(chip: "Apple M4", demo: false, vim_mode: false, curve: curve,
+      selected: 3, status: controller.status, daemon: false, command: nil, notice: nil, help: false, theme: theme)
+    canvas = Fangui::TUI::Canvas.new(100, 30, theme.base)
+    Fangui::UI::Screen.new(canvas, state).draw
+    30.times { |y| 100.times { |x| canvas[x, y].style.bg.should_not be_nil } }
+    canvas[0, 29].style.bg.should eq(theme.bg)
   end
 end

@@ -8,6 +8,8 @@ module Fangui
       Right
       Home
       End
+      PageUp
+      PageDown
       Enter
       Escape
       Backspace
@@ -86,6 +88,8 @@ module Fangui
           case params.split(';').first?
           when "1", "7" then Key.new(KeyCode::Home)
           when "4", "8" then Key.new(KeyCode::End)
+          when "5"      then Key.new(KeyCode::PageUp)
+          when "6"      then Key.new(KeyCode::PageDown)
           else               Key.new(KeyCode::Unknown)
           end
         else

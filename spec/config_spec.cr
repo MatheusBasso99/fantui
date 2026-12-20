@@ -24,6 +24,37 @@ describe Fangui::Config do
     end
   end
 
+  it "saves and loads the theme, the layout and the delays" do
+    SpecHelpers.with_config_path do |path|
+      config = Fangui::Config.load(path)
+      config.theme.should eq("fangui")
+      config.layout.should eq("default")
+      config.delay_up.should eq(0)
+      config.delay_down.should eq(5)
+      config.theme = "monokai"
+      config.layout = "zen"
+      config.delay_up = 3
+      config.delay_down = 20
+      config.save
+
+      loaded = Fangui::Config.load(path)
+      loaded.theme.should eq("monokai")
+      loaded.layout.should eq("zen")
+      loaded.delay_up.should eq(3)
+      loaded.delay_down.should eq(20)
+    end
+  end
+
+  it "replaces delays that are out of range" do
+    SpecHelpers.with_config_path do |path|
+      Dir.mkdir_p(path.parent)
+      File.write(path, %({"delay_up": -1, "delay_down": 100000}))
+      loaded = Fangui::Config.load(path)
+      loaded.delay_up.should eq(0)
+      loaded.delay_down.should eq(5)
+    end
+  end
+
   it "falls back to defaults on a broken file" do
     SpecHelpers.with_config_path do |path|
       Dir.mkdir_p(path.parent)

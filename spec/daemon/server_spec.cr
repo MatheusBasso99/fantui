@@ -64,6 +64,23 @@ describe Fangui::Daemon::Server do
     end
   end
 
+  it "takes new delays, saves them and keeps them after a restart" do
+    with_server do |server, _, store|
+      response = server.handle(Fangui::Daemon::Request.new("set_delay", delay_up: 3, delay_down: 12))
+      response.status.try(&.delay_up).should eq(3)
+      response.status.try(&.delay_down).should eq(12)
+      store.load.delay_down.should eq(12)
+
+      server.handle(Fangui::Daemon::Request.new("set_delay", delay_up: 3, delay_down: 999)).ok?.should be_false
+      server.handle(Fangui::Daemon::Request.new("set_delay", delay_up: 3)).ok?.should be_false
+
+      _, hardware = SpecHelpers.hardware(55.0)
+      again = Fangui::Daemon::Server.new(hardware, store, server.socket_path, IO::Memory.new)
+      again.controller.delay_up.should eq(3)
+      again.controller.delay_down.should eq(12)
+    end
+  end
+
   it "rejects unknown commands and garbage" do
     with_server do |server|
       request(server, "explode").error.should eq("unknown command 'explode'")

@@ -14,6 +14,8 @@ module Fangui
       abstract def run(&on_update : ->) : Nil
       # Sends the edited curve; returns an error message if that failed.
       abstract def curve_changed(levels : Array(Int32?)) : String?
+      # Sends the delays (seconds); returns an error message if that failed.
+      abstract def delay_changed(up : Int32, down : Int32) : String?
       # Called once when the editor closes.
       abstract def finish : Nil
     end
@@ -57,6 +59,13 @@ module Fangui
         ex.message
       end
 
+      def delay_changed(up : Int32, down : Int32) : String?
+        @status = @client.apply_delay(up, down)
+        nil
+      rescue ex : Daemon::Error
+        ex.message
+      end
+
       def finish : Nil
         @finished = true
         @client.start
@@ -91,6 +100,11 @@ module Fangui
 
       def curve_changed(levels : Array(Int32?)) : String?
         @controller.poke
+        nil
+      end
+
+      def delay_changed(up : Int32, down : Int32) : String?
+        @controller.set_delays(up, down)
         nil
       end
 

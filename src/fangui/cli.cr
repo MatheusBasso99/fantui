@@ -17,7 +17,8 @@ module Fangui
         sudo fangui uninstall   remove the daemon; the fans go back to macOS
         fangui --demo           editor on a simulated fan, nothing is read or written
 
-      Editor keys: ←/→ temperature, ↑/↓ fan power, / command (/vim, /reset, /help), q quit
+      Editor keys: ←/→ temperature, ↑/↓ fan power, q quit, / command:
+        /theme, /layout, /delay, /vim, /reset, /help
 
       TEXT
 
@@ -94,6 +95,8 @@ module Fangui
       session = demo ? local_session(SMC::FakeBackend.new, chip, config, can_write: true) : connect(chip, config)
       curve = Curve.new(session.status.curve)
       config.curve = curve.levels.dup
+      config.delay_up = session.status.delay_up
+      config.delay_down = session.status.delay_down
 
       app = UI::App.new(config, curve, session, chip, demo)
       UI::Runner.new(app, session).run
@@ -120,6 +123,7 @@ module Fangui
                               can_write : Bool, notice : String? = nil) : UI::Session
       hardware = Hardware.new(backend, chip)
       controller = Controller.new(hardware, Curve.new(config.curve), can_write)
+      controller.set_delays(config.delay_up, config.delay_down)
       controller.tick # first reading before the first frame
       UI::LocalSession.new(controller, hardware, notice)
     end
@@ -155,11 +159,12 @@ module Fangui
         status.effective_temperature.try { |temp| io << "\n  temperature  " << temp.round(1) << "°C" }
         status.active_column.try do |column|
           io << "\n  column       " << Curve.label(column) << " → " << Curve.level_label(status.level)
-          status.step_down_in.try do |wait|
-            lower = status.step_down_column.try { |index| status.curve[index]? }
-            io << " (" << Curve.level_label(lower) << " in " << wait.ceil.to_i << "s)" if lower != status.level
+          status.pending_in.try do |wait|
+            coming = status.pending_column.try { |index| status.curve[index]? }
+            io << " (" << Curve.level_label(coming) << " in " << wait.ceil.to_i << "s)" if coming != status.level
           end
         end
+        io << "\n  delay        heating " << status.delay_up << "s, cooling " << status.delay_down << "s"
         status.fans.each do |fan|
           io << "\n  fan " << fan.index << "        " << fan.actual.round.to_i << " RPM (" << fan.mode.to_s.downcase
           status.targets[fan.index]?.try { |target| io << ", target " << target.round.to_i }

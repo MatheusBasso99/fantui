@@ -3,14 +3,19 @@ require "system/user"
 
 module Fangui
   # Settings kept between runs in `~/.config/fangui/config.json`:
-  # vim mode and the fan curve (`null` = Auto, otherwise percent).
+  # vim mode, theme, layout, the fan curve (`null` = Auto, otherwise
+  # percent) and the seconds the curve waits before following the temperature.
   class Config
     include JSON::Serializable
 
     @[JSON::Field(key: "vim_mode")]
     property? vim_mode : Bool = false
 
+    property theme : String = "fangui"
+    property layout : String = "default"
     property curve : Array(Int32?) = Curve::DEFAULT.dup
+    property delay_up : Int32 = Controller::DEFAULT_DELAY_UP
+    property delay_down : Int32 = Controller::DEFAULT_DELAY_DOWN
 
     @[JSON::Field(ignore: true)]
     property path : Path = Config.default_path
@@ -37,6 +42,8 @@ module Fangui
         config.curve = Curve::DEFAULT.dup
         config.warn("saved curve was invalid, using the default one")
       end
+      config.delay_up = Controller::DEFAULT_DELAY_UP unless Controller.valid_delay?(config.delay_up)
+      config.delay_down = Controller::DEFAULT_DELAY_DOWN unless Controller.valid_delay?(config.delay_down)
       config
     rescue ex : JSON::ParseException | JSON::SerializableError | File::Error
       new(path).tap(&.warn("could not read #{path}: #{ex.message}"))
