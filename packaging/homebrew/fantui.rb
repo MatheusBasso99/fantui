@@ -3,9 +3,9 @@
 # is its template. For each release:
 #
 #   1. Set the version in shard.yml and src/fantui.cr, commit, tag, push:
-#        git tag v0.2.1 && git push origin main v0.2.1
+#        git tag -a vX.Y.Z -m "fantui X.Y.Z" && git push origin main vX.Y.Z
 #   2. Point `url` at the new tag and fill in `sha256` with:
-#        curl -sL https://github.com/MatheusBasso99/fantui/archive/refs/tags/v0.2.1.tar.gz | shasum -a 256
+#        curl -sL https://github.com/MatheusBasso99/fantui/archive/refs/tags/vX.Y.Z.tar.gz | shasum -a 256
 #   3. Copy the result to the tap as Formula/fantui.rb and push it.
 #
 # Users install it with:
@@ -14,8 +14,8 @@
 class Fantui < Formula
   desc "Fan curve controller for Apple Silicon Macs, in the terminal"
   homepage "https://github.com/MatheusBasso99/fantui"
-  url "https://github.com/MatheusBasso99/fantui/archive/refs/tags/v0.2.1.tar.gz"
-  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+  url "https://github.com/MatheusBasso99/fantui/archive/refs/tags/v0.3.0.tar.gz"
+  sha256 "ea347e088f9c8bdb35a6a309d3515c6ee7b2293e74a2441220cf46f0b28044d8"
   license "MIT"
   head "https://github.com/MatheusBasso99/fantui.git", branch: "main"
 
