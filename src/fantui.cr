@@ -4,7 +4,7 @@
 # look of the UI are ported from CurveFan
 # (https://github.com/BeastOrange/CurveFan, MIT).
 module Fantui
-  VERSION = "0.3.0"
+  VERSION = "0.3.1"
 end
 
 require "./fantui/privileges"
