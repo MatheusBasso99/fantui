@@ -14,6 +14,40 @@ private def render(width : Int32, height : Int32, temperature = 57.0, vim = fals
   canvas.to_lines
 end
 
+private def chart(levels = FanGui::Curve::DEFAULT, &)
+  canvas = FanGui::TUI::Canvas.new(110, 30)
+  view = FanGui::UI::ChartView.new(canvas, 0, 0, 110, 30)
+  view.draw(FanGui::UI::ChartView::Frame.new(curve: FanGui::Curve.new(levels), selected: 0,
+    active_column: nil, temperature: nil))
+  yield view, canvas
+end
+
+describe FanGui::UI::ChartView do
+  it "is a ruler: a temperature sits on the tick of its own label" do
+    chart do |view|
+      view.temperature_x(30.0).should eq(view.tick_x(0)) # <30°C
+      view.temperature_x(40.0).should eq(view.tick_x(1))
+      view.temperature_x(100.0).should eq(view.tick_x(7))
+      view.temperature_x(39.5).should be < view.tick_x(1)
+      view.temperature_x(39.5).should be > view.tick_x(0)
+      view.temperature_x(42.0).should be > view.tick_x(1)
+      view.temperature_x(55.0).should eq((view.tick_x(2) + view.tick_x(3)) // 2)
+    end
+  end
+
+  it "steps to the next level exactly at the tick where a column ends" do
+    chart do |view, canvas|
+      # default curve: 50°C column Auto, 60°C column 20%
+      tick = view.tick_x(2)
+      canvas[tick, view.level_row(0)].char.should eq('○') # the 50°C point, where the riser starts
+      canvas[tick, view.level_row(1)].char.should eq('┃')
+      canvas[tick, view.level_row(2)].char.should eq('┏')
+      canvas[tick - 1, view.level_row(0)].char.should eq('━')
+      canvas[tick + 1, view.level_row(2)].char.should eq('━')
+    end
+  end
+end
+
 describe FanGui::UI::Screen do
   it "draws every axis label of the full scale" do
     text = render(110, 34).join('\n')
@@ -31,7 +65,9 @@ describe FanGui::UI::Screen do
   it "draws the step line with corners" do
     text = render(110, 34).join('\n')
     text.should contain("┏")
-    text.should contain("┛")
+    text.should contain("┃")
+    text.should contain("○") # Auto point
+    text.should contain("●") # fixed-level point
     text.should contain("◉") # selected point
   end
 
@@ -43,6 +79,22 @@ describe FanGui::UI::Screen do
 
   it "asks for a bigger terminal when too small" do
     render(60, 20).join('\n').should contain("fangui needs a 72×24 terminal")
+  end
+
+  it "says until when hysteresis holds the column" do
+    _, hardware = SpecHelpers.hardware(temperature: 39.5)
+    curve = FanGui::Curve.new([nil, nil, 100, 30, 100, 100, 100, 100, 100] of Int32?)
+    controller = FanGui::Controller.new(hardware, curve, true)
+    controller.tick
+    status = controller.status
+    status.effective_temperature = 39.5
+    status.active_column = 2 # came down from above 40°C
+    status.level = 100
+    state = FanGui::UI::ScreenState.new(chip: "Apple M4", demo: false, vim_mode: false, curve: curve,
+      selected: 2, status: status, daemon: true, command: nil, notice: nil, help: false)
+    canvas = FanGui::TUI::Canvas.new(110, 34)
+    FanGui::UI::Screen.new(canvas, state).draw
+    canvas.to_lines.join('\n').should contain("Now     50°C → 100%  until 38°C")
   end
 
   it "shows vim hints and badges" do

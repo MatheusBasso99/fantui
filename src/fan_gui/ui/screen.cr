@@ -173,7 +173,11 @@ module FanGui
         @canvas.text(x + 2, 3, "Now", label)
         if column = status.active_column
           now = "#{Curve.label(column)} → #{Curve.level_label(status.level)}"
-          @canvas.text(x + 10, 3, now, Theme.fg(Theme::TEXT))
+          after = @canvas.text(x + 10, 3, now, Theme.fg(Theme::TEXT))
+          # Hysteresis: the temperature is already in a lower column.
+          status.effective_temperature.try { |temp| Curve.held_until(column, temp) }.try do |release|
+            @canvas.text(after + 2, 3, "until #{release.round.to_i}°C", Theme.fg(Theme::SECONDARY))
+          end
         else
           @canvas.text(x + 10, 3, "—", label)
         end

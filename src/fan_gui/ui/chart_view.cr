@@ -1,13 +1,17 @@
 module FanGui
   module UI
     # Draws the step-shaped fan curve: fan power (Auto, 10% .. 100%) on the
-    # Y axis, temperature columns (<30°C .. 100°C<) on the X axis.
+    # Y axis, temperature on the X axis.
     #
-    #   100% ┤                                    ┏━━━━━●━━━━
-    #    ...                           ┏━━━━━●━━━━┛
-    #   Auto ┤━━○━━━━━○━━━━━○━━━━━┛
-    #        ╰──┬─────┬─────┬─────┬── ...
-    #         <30°C  40°C  50°C  60°C
+    # The X axis is a ruler: each label's tick sits at its own temperature,
+    # which is the upper end of its column (`40°C` covers 30-40°C), so the
+    # curve steps exactly at a tick and the temperature marker is linear.
+    #
+    #   100% ┤                        ┏━━━━━●━━━━━●
+    #    ...                    ┏━━━━━●
+    #   Auto ┤━━━━━○━━━━━○━━━━━●┛
+    #        ╰─────┬─────┬─────┬─────┬─ ...
+    #            <30°C  40°C  50°C  60°C
     class ChartView
       LABEL_WIDTH =  5 # "100%" plus a space
       MIN_HEIGHT  = 15
@@ -58,8 +62,27 @@ module FanGui
         @left + (column + 1) * @inner_width // Curve::COLUMNS
       end
 
-      def column_center(column : Int32) : Int32
-        (column_start(column) + column_end(column)) // 2
+      # Where a column's label, tick and point sit: its last cell, the upper
+      # end of its temperature range.
+      def tick_x(column : Int32) : Int32
+        column_end(column)
+      end
+
+      # Where a temperature sits on the axis: exactly on a tick at that
+      # tick's temperature, linear in between. The first column starts at
+      # 20°C and the open-ended last one is drawn up to 110°C.
+      def temperature_x(temperature : Float64) : Int32
+        column = Curve.column_of(temperature)
+        from_t, to_t = column_range(column)
+        from_x = column.zero? ? @left : tick_x(column - 1)
+        fraction = ((temperature - from_t) / (to_t - from_t)).clamp(0.0, 1.0)
+        (from_x + (tick_x(column) - from_x) * fraction).round.to_i.clamp(@left + 1, @right - 1)
+      end
+
+      private def column_range(column : Int32) : {Float64, Float64}
+        thresholds = Curve::THRESHOLDS
+        upper = column < thresholds.size ? thresholds[column] : thresholds.last + 10
+        {upper - 10.0, upper.to_f}
       end
 
       private def row_for(level : Int32?) : Int32
@@ -103,8 +126,8 @@ module FanGui
       end
 
       private def draw_column_label(column : Int32, frame : Frame, border : Style) : Nil
-        center = column_center(column)
-        @canvas.put(center, @bottom, '┬', border)
+        tick = tick_x(column)
+        @canvas.put(tick, @bottom, '┬', border)
         label = Curve.label(column)
         label = label.sub("°C", "") if column_end(column) - column_start(column) + 1 < label.size + 1
         style = if column == frame.selected
@@ -114,7 +137,8 @@ module FanGui
                 else
                   Theme.fg(Theme::SECONDARY)
                 end
-        @canvas.text(center - (label.size - 1) // 2, @bottom + 1, label, style)
+        start = (tick - (label.size - 1) // 2).clamp(@x, @right - label.size + 1)
+        @canvas.text(start, @bottom + 1, label, style)
       end
 
       # A vertical guide where the current temperature sits, with its value above the chart.
@@ -131,27 +155,21 @@ module FanGui
         @canvas.text(start, @y, label, Theme.fg(color, bold: true))
       end
 
-      # Continuous position of a temperature inside its column.
-      private def temperature_x(temperature : Float64) : Int32
-        column = Curve::THRESHOLDS.index { |limit| temperature <= limit } || Curve::COLUMNS - 1
-        upper = column < Curve::THRESHOLDS.size ? Curve::THRESHOLDS[column].to_f : Curve::THRESHOLDS.last + 10.0
-        fraction = (1.0 - (upper - temperature) / 10.0).clamp(0.0, 1.0)
-        start = column_start(column)
-        start + ((column_end(column) - start) * fraction).round.to_i
-      end
-
+      # Each column's level runs across its range; the riser to the next
+      # level stands on the tick where the range ends.
       private def draw_line(curve : Curve) : Nil
         line = Theme.fg(Theme::ACCENT, bold: true)
-        previous : Int32? = nil
         Curve::COLUMNS.times do |column|
           row = row_for(curve[column])
           start = column_start(column)
-          if previous && previous != row
-            step(start, previous, row, line)
-            start += 1
+          finish = tick_x(column)
+          following = column + 1 < Curve::COLUMNS ? row_for(curve[column + 1]) : row
+          if following == row
+            @canvas.hline(start, row, finish - start + 1, '━', line)
+          else
+            @canvas.hline(start, row, finish - start, '━', line)
+            step(finish, row, following, line)
           end
-          @canvas.hline(start, row, column_end(column) - start + 1, '━', line)
-          previous = row
         end
       end
 
@@ -166,16 +184,27 @@ module FanGui
         Curve::COLUMNS.times do |column|
           level = frame.curve[column]
           row = row_for(level)
-          center = column_center(column)
+          tick = tick_x(column)
           if column == frame.selected
-            @canvas.put(center, row, '◉', Theme.fg(Theme::TEXT, bold: true))
-            label = Curve.level_label(level)
-            label_row = row - 1 >= @inner_top ? row - 1 : row + 1
-            @canvas.text(center - (label.size - 1) // 2, label_row, label, Theme.fg(Theme::TEXT, bold: true))
+            @canvas.put(tick, row, '◉', Theme.fg(Theme::TEXT, bold: true))
+            draw_point_label(frame.curve, column, row, tick)
           else
-            @canvas.put(center, row, level ? '●' : '○', Theme.fg(Theme::ACCENT, bold: true))
+            @canvas.put(tick, row, level ? '●' : '○', Theme.fg(Theme::ACCENT, bold: true))
           end
         end
+      end
+
+      # The selected level, above its point (below at the top row). The point
+      # sits where the riser to the next level starts; if the label would
+      # cover the riser, it moves left, into the column's own range.
+      private def draw_point_label(curve : Curve, column : Int32, row : Int32, tick : Int32) : Nil
+        label = Curve.level_label(curve[column])
+        label_row = row - 1 >= @inner_top ? row - 1 : row + 1
+        following = column + 1 < Curve::COLUMNS ? row_for(curve[column + 1]) : row
+        covers_riser = following != row && (label_row < row) == (following < row)
+        start = covers_riser ? tick - label.size : tick - (label.size - 1) // 2
+        @canvas.text(start.clamp(@left + 1, @right - label.size), label_row, label,
+          Theme.fg(Theme::TEXT, bold: true))
       end
     end
   end

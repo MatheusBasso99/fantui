@@ -26,6 +26,13 @@ describe FanGui::Curve do
     curve.column_for(71.0, current: 4).should eq(5)
   end
 
+  it "says until when hysteresis holds a column" do
+    FanGui::Curve.held_until(2, 39.5).should eq(38.0) # 50°C column, already below 40°C
+    FanGui::Curve.held_until(2, 38.0).should be_nil   # steps down at 38°C
+    FanGui::Curve.held_until(2, 45.0).should be_nil   # really in the 50°C column
+    FanGui::Curve.held_until(0, 10.0).should be_nil
+  end
+
   it "moves levels one step at a time within Auto..100%" do
     curve = FanGui::Curve.new([nil] * FanGui::Curve::COLUMNS)
     curve.lower_level(0).should be_false
