@@ -14,8 +14,8 @@
 class Fantui < Formula
   desc "Fan curve controller for Apple Silicon Macs, in the terminal"
   homepage "https://github.com/MatheusBasso99/fantui"
-  url "https://github.com/MatheusBasso99/fantui/archive/refs/tags/v0.3.0.tar.gz"
-  sha256 "ea347e088f9c8bdb35a6a309d3515c6ee7b2293e74a2441220cf46f0b28044d8"
+  url "https://github.com/MatheusBasso99/fantui/archive/refs/tags/v0.3.1.tar.gz"
+  sha256 "c626efef744812fd92e05b93946c2abae00c1f72f5c64ff76d513159e808ccf1"
   license "MIT"
   head "https://github.com/MatheusBasso99/fantui.git", branch: "main"
 
