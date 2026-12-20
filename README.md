@@ -2,7 +2,7 @@
 
 ## Installation
 
-Requirements: an Apple Silicon Mac (M1–M5).
+Requirements: an Apple Silicon Mac (M1 or later).
 
 **Homebrew** (from the project's tap):
 
@@ -41,7 +41,7 @@ brew uninstall fangui    # or: make uninstall
 
 ## How it works
 
-A predefined fan curve for Apple Silicon Macs (M1–M5), right in the terminal,
+A predefined fan curve for Apple Silicon Macs (M1 or later), right in the terminal,
 in the style of `mactop`. The SMC logic and the look come from
 [CurveFan](https://github.com/BeastOrange/CurveFan), ported to Crystal.
 
@@ -96,7 +96,8 @@ Auto ┤━━━━━━━━○━━━━━━━━━○━━━━━
 - **RPM:** moves toward the target by at most 600 RPM/s (as in CurveFan).
 
 Sensors are found by reading every SMC key (`Tp*`/`Te*` = CPU, `Tg*` = GPU,
-`Tm*` = memory), so it works from M1 to M5 without a per-chip table.
+`Tm*` = memory), so it needs no per-chip table and also works on chips newer
+than M5.
 
 ## Usage
 

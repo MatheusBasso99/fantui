@@ -50,4 +50,13 @@ describe Fangui::Hardware do
     Fangui::Hardware.apple_silicon?("Apple M4").should be_true
     Fangui::Hardware.apple_silicon?("Intel(R) Core(TM) i9").should be_false
   end
+
+  it "reads the M-series generation, including chips newer than M5" do
+    Fangui::Hardware.generation("Apple M1").should eq(1)
+    Fangui::Hardware.generation("Apple M4 Pro").should eq(4)
+    Fangui::Hardware.generation("Apple M6").should eq(6)
+    Fangui::Hardware.generation("Apple M10 Max").should eq(10)
+    Fangui::Hardware.generation("Intel(R) Core(TM) i9").should be_nil
+    Fangui::Hardware.generation("Apple Mystery").should be_nil
+  end
 end

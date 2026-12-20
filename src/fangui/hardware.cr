@@ -66,6 +66,12 @@ module Fangui
       chip.starts_with?("Apple M")
     end
 
+    # The M-series generation in a brand string: "Apple M4 Pro" -> 4.
+    # No Regex: it would pull PCRE2 into the root daemon for one number.
+    def self.generation(chip : String) : Int32?
+      chip.lchop?("Apple M").try(&.to_i?(strict: false))
+    end
+
     def initialize(@smc : SMC::Backend, @chip : String = Hardware.chip_name)
       discover_sensors
     end
@@ -133,10 +139,12 @@ module Fangui
       @fan_keys[index] ||= FanKeys.new("F#{index}Ac", "F#{index}Mn", "F#{index}Mx", "F#{index}Tg")
     end
 
+    # Both spellings are probed; M5 and later try `F0md` first (as CurveFan
+    # does for M5), so a newer chip follows the newest known layout.
     def mode_key(index : Int32) : String
       @mode_keys[index] ||= begin
         candidates = ["F#{index}Md", "F#{index}md"]
-        candidates.reverse! if @chip.includes?("M5")
+        candidates.reverse! if (Hardware.generation(@chip) || 0) >= 5
         candidates.find { |key| @smc.key?(key) } || raise SMC::KeyNotFound.new("fan #{index} mode key")
       end
     end
@@ -147,7 +155,7 @@ module Fangui
     end
 
     # Finds every readable temperature key instead of relying on a per-chip
-    # table: the key names move around between M1, M2, M3, M4 and M5.
+    # table: the key names move around from one M-series generation to the next.
     private def discover_sensors : Nil
       @smc.keys('T').each do |key|
         list = case key[1]?
