@@ -16,6 +16,12 @@ module Fantui
       PLIST  = "/Library/LaunchDaemons/#{LABEL}.plist"
       LOG    = "/var/log/fantui.log"
 
+      # Tools run by full path: `sudo` keeps the user's PATH, whose first
+      # folders (~/.local/bin, /opt/homebrew/bin) the user can write to, so a
+      # tool looked up by name could be someone else's program, run as root.
+      OTOOL     = "/usr/bin/otool"
+      LAUNCHCTL = "/bin/launchctl"
+
       def install(io : IO = STDOUT) : Int32
         return needs_root(io, "install") unless Privileges.root?
         source = Process.executable_path || return fail(io, "cannot find the fantui executable")
@@ -91,9 +97,10 @@ module Fantui
         end
       end
 
-      private def otool(path : String) : String
+      # `otool -L` output for *path*: the libraries it loads.
+      def otool(path : String) : String
         output = IO::Memory.new
-        Process.run("otool", ["-L", path], output: output, error: Process::Redirect::Close)
+        Process.run(OTOOL, ["-L", path], output: output, error: Process::Redirect::Close)
         output.to_s
       rescue IO::Error | File::Error
         "" # no otool: nothing to check against
@@ -141,8 +148,8 @@ module Fantui
         false
       end
 
-      private def launchctl(*args : String) : Bool
-        Process.run("launchctl", args.to_a, output: Process::Redirect::Close, error: Process::Redirect::Close).success?
+      def launchctl(*args : String) : Bool
+        Process.run(LAUNCHCTL, args.to_a, output: Process::Redirect::Close, error: Process::Redirect::Close).success?
       end
 
       private def needs_root(io : IO, command : String) : Int32

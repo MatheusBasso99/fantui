@@ -27,4 +27,24 @@ describe Fantui::Daemon::Installer do
       OTOOL
     Fantui::Daemon::Installer.foreign_libraries(otool).should eq(["/opt/homebrew/opt/bdw-gc/lib/libgc.1.dylib"])
   end
+
+  # `sudo` keeps the user's PATH: a tool found through it could be a fake one
+  # in a folder the user can write to, run as root.
+  it "never runs otool or launchctl from the user's PATH" do
+    dir = File.tempname("fantui-path")
+    Dir.mkdir(dir)
+    original_path = ENV["PATH"]
+    marker = File.join(dir, "fake-ran")
+    %w[otool launchctl].each do |tool|
+      File.write(File.join(dir, tool), "#!/bin/sh\necho #{tool} >> #{marker}\n", perm: 0o755)
+    end
+    ENV["PATH"] = "#{dir}:#{original_path}"
+
+    Fantui::Daemon::Installer.otool("/bin/ls").should contain("/usr/lib/libSystem.B.dylib")
+    Fantui::Daemon::Installer.launchctl("version").should be_true
+    File.exists?(marker).should be_false
+  ensure
+    ENV["PATH"] = original_path if original_path
+    FileUtils.rm_rf(dir) if dir
+  end
 end
