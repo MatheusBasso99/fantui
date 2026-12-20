@@ -1,5 +1,5 @@
 #!/bin/sh
-# Memory benchmark for `fangui daemon` (no root needed).
+# Memory benchmark for `fantui daemon` (no root needed).
 #
 #   bench/daemon_memory.sh [-b BINARY] [-m real|demo] [-l idle|poll] [-d SECONDS] [-e "VAR=value ..."]
 #
@@ -12,7 +12,7 @@
 # Monitor shows), RSS, and CPU time used so far.
 set -eu
 
-binary=bin/fangui mode=real load=idle duration=60 env=""
+binary=bin/fantui mode=real load=idle duration=60 env=""
 while getopts "b:m:l:d:e:" opt; do
   case $opt in
     b) binary=$OPTARG ;; m) mode=$OPTARG ;; l) load=$OPTARG ;;
@@ -20,8 +20,8 @@ while getopts "b:m:l:d:e:" opt; do
   esac
 done
 
-work=$(mktemp -d "${TMPDIR:-/tmp}/fangui-bench.XXXXXX")
-socket=$work/fangui.sock
+work=$(mktemp -d "${TMPDIR:-/tmp}/fantui-bench.XXXXXX")
+socket=$work/fantui.sock
 case $mode in real) flag=--read-only ;; demo) flag=--demo ;; *) echo "bad mode" >&2; exit 2 ;; esac
 
 # shellcheck disable=SC2086

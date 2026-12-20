@@ -1,4 +1,4 @@
-# Entry point of the `fangui` command.
-require "./fangui"
+# Entry point of the `fantui` command.
+require "./fantui"
 
-exit Fangui::CLI.run(ARGV)
+exit Fantui::CLI.run(ARGV)

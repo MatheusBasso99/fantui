@@ -1,4 +1,4 @@
-# fangui — build, lint, test, install.
+# fantui — build, lint, test, install.
 PREFIX ?= $(HOME)/.local
 BINDIR ?= $(PREFIX)/bin
 SOURCES := $(shell find src -name '*.cr') shard.yml
@@ -8,18 +8,18 @@ LIBGC_A    ?= $(shell brew --prefix bdw-gc 2>/dev/null || echo /opt/homebrew/opt
 LIBPCRE2_A ?= $(shell brew --prefix pcre2 2>/dev/null || echo /opt/homebrew/opt/pcre2)/lib/libpcre2-8.a
 STATIC_DIR := build/static-libs
 # -Dwithout_mt: the classic one-thread scheduler. Crystal's default one starts
-# a monitor thread that wakes 100 times a second; fangui only needs fibers.
+# a monitor thread that wakes 100 times a second; fantui only needs fibers.
 # Measured in bench/README.md: 11 threads -> 1, -0.3 to -0.5 MB, -30% CPU.
 CRYSTAL_FLAGS ?= --release --no-debug -Dwithout_mt
 
 .PHONY: build setup lint test check install uninstall demo clean
 
-build: bin/fangui
+build: bin/fantui
 
-bin/fangui: $(SOURCES)
+bin/fantui: $(SOURCES)
 	@mkdir -p bin $(STATIC_DIR)
 	ln -sf $(LIBGC_A) $(LIBPCRE2_A) $(STATIC_DIR)/
-	crystal build src/main.cr -o bin/fangui $(CRYSTAL_FLAGS) --link-flags "-L$(abspath $(STATIC_DIR))"
+	crystal build src/main.cr -o bin/fantui $(CRYSTAL_FLAGS) --link-flags "-L$(abspath $(STATIC_DIR))"
 
 # Dev dependencies, the ameba binary and the pre-commit hook.
 setup:
@@ -35,15 +35,15 @@ test:
 
 check: lint test
 
-install: bin/fangui
+install: bin/fantui
 	install -d $(BINDIR)
-	install -m 0755 bin/fangui $(BINDIR)/fangui
+	install -m 0755 bin/fantui $(BINDIR)/fantui
 
 uninstall:
-	rm -f $(BINDIR)/fangui
+	rm -f $(BINDIR)/fantui
 
-demo: bin/fangui
-	bin/fangui --demo
+demo: bin/fantui
+	bin/fantui --demo
 
 clean:
-	rm -rf bin/fangui build
+	rm -rf bin/fantui build

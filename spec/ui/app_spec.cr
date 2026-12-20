@@ -1,28 +1,28 @@
 require "../spec_helper"
 
-alias KC = Fangui::TUI::KeyCode
+alias KC = Fantui::TUI::KeyCode
 
 private def with_app(temperature = 45.0, &)
   SpecHelpers.with_config_path do |path|
-    config = Fangui::Config.load(path)
-    curve = Fangui::Curve.new(config.curve)
+    config = Fantui::Config.load(path)
+    curve = Fantui::Curve.new(config.curve)
     _, hardware = SpecHelpers.hardware(temperature: temperature)
-    controller = Fangui::Controller.new(hardware, curve, true)
+    controller = Fantui::Controller.new(hardware, curve, true)
     controller.tick
-    session = Fangui::UI::LocalSession.new(controller, hardware)
-    yield Fangui::UI::App.new(config, curve, session, "Apple M4"), path
+    session = Fantui::UI::LocalSession.new(controller, hardware)
+    yield Fantui::UI::App.new(config, curve, session, "Apple M4"), path
   end
 end
 
-private def picker(app) : Fangui::UI::Picker
+private def picker(app) : Fantui::UI::Picker
   app.picker || raise "no picker is open"
 end
 
 private def type(app, text : String)
-  Fangui::TUI::Keys.parse(text).each { |key| app.handle(key) }
+  Fantui::TUI::Keys.parse(text).each { |key| app.handle(key) }
 end
 
-describe Fangui::UI::App do
+describe Fantui::UI::App do
   it "starts on the column of the current temperature" do
     with_app(temperature: 45.0) { |app| app.selected.should eq(2) }
   end
@@ -36,7 +36,7 @@ describe Fangui::UI::App do
       app.curve[1].should eq(20)
       app.handle(SpecHelpers.key(KC::Down))
       app.curve[1].should eq(10)
-      Fangui::Config.load(path).curve[1].should eq(10) # saved right away
+      Fantui::Config.load(path).curve[1].should eq(10) # saved right away
     end
   end
 
@@ -45,9 +45,9 @@ describe Fangui::UI::App do
       12.times { app.handle(SpecHelpers.key(KC::Left)) }
       app.selected.should eq(0)
       12.times { app.handle(SpecHelpers.key(KC::Right)) }
-      app.selected.should eq(Fangui::Curve::COLUMNS - 1)
+      app.selected.should eq(Fantui::Curve::COLUMNS - 1)
       15.times { app.handle(SpecHelpers.key(KC::Up)) }
-      app.curve[Fangui::Curve::COLUMNS - 1].should eq(100)
+      app.curve[Fantui::Curve::COLUMNS - 1].should eq(100)
     end
   end
 
@@ -65,12 +65,12 @@ describe Fangui::UI::App do
       type(app, "/vim\r")
       app.vim_mode?.should be_true
       app.notice.try(&.text).should eq("vim mode (activated)")
-      Fangui::Config.load(path).vim_mode?.should be_true
+      Fantui::Config.load(path).vim_mode?.should be_true
 
       type(app, "/vim\r")
       app.vim_mode?.should be_false
       app.notice.try(&.text).should eq("vim mode (deactivated)")
-      Fangui::Config.load(path).vim_mode?.should be_false
+      Fantui::Config.load(path).vim_mode?.should be_false
     end
   end
 
@@ -87,7 +87,7 @@ describe Fangui::UI::App do
       type(app, "j")
       app.curve[start].should eq(10)
       type(app, "$")
-      app.selected.should eq(Fangui::Curve::COLUMNS - 1)
+      app.selected.should eq(Fantui::Curve::COLUMNS - 1)
       type(app, "0")
       app.selected.should eq(0)
     end
@@ -125,7 +125,7 @@ describe Fangui::UI::App do
     with_app do |app|
       app.handle(SpecHelpers.key(KC::Up))
       type(app, "/reset\r")
-      app.curve.levels.should eq(Fangui::Curve::DEFAULT)
+      app.curve.levels.should eq(Fantui::Curve::DEFAULT)
       type(app, "/help\r")
       app.help?.should be_true
       type(app, "x")
@@ -153,12 +153,12 @@ describe Fangui::UI::App do
       with_app do |app, path|
         type(app, "/theme\r")
         picker = picker(app)
-        picker.size.should eq(Fangui::TUI::Themes.all.size)
-        app.theme.id.should eq("fangui")
+        picker.size.should eq(Fantui::TUI::Themes.all.size)
+        app.theme.id.should eq("fantui")
 
         app.handle(SpecHelpers.key(KC::Down))
         app.theme.id.should eq("warm_paper") # previewed
-        app.config.theme.should eq("fangui") # not saved yet
+        app.config.theme.should eq("fantui") # not saved yet
 
         type(app, "monok")
         app.theme.id.should eq("monokai")
@@ -166,7 +166,7 @@ describe Fangui::UI::App do
         app.picker.should be_nil
         app.theme.id.should eq("monokai")
         app.notice.try(&.text).should eq("theme: Monokai")
-        Fangui::Config.load(path).theme.should eq("monokai")
+        Fantui::Config.load(path).theme.should eq("monokai")
       end
     end
 
@@ -174,10 +174,10 @@ describe Fangui::UI::App do
       with_app do |app|
         type(app, "/theme\r")
         3.times { app.handle(SpecHelpers.key(KC::Down)) }
-        app.theme.id.should_not eq("fangui")
+        app.theme.id.should_not eq("fantui")
         app.handle(SpecHelpers.key(KC::Escape))
         app.picker.should be_nil
-        app.theme.id.should eq("fangui")
+        app.theme.id.should eq("fantui")
       end
     end
 
@@ -203,10 +203,10 @@ describe Fangui::UI::App do
       with_app do |app, path|
         app.config.theme = "tokyo_midnight"
         app.config.save
-        config = Fangui::Config.load(path)
-        Fangui::UI::App.new(config, app.curve, app.session, "Apple M4").theme.name.should eq("Tokyo Midnight")
+        config = Fantui::Config.load(path)
+        Fantui::UI::App.new(config, app.curve, app.session, "Apple M4").theme.name.should eq("Tokyo Midnight")
         config.theme = "gone"
-        Fangui::UI::App.new(config, app.curve, app.session, "Apple M4").theme.id.should eq("fangui")
+        Fantui::UI::App.new(config, app.curve, app.session, "Apple M4").theme.id.should eq("fantui")
       end
     end
   end
@@ -215,21 +215,21 @@ describe Fangui::UI::App do
     it "previews layouts in a picker and remembers the chosen one" do
       with_app do |app, path|
         type(app, "/layout\r")
-        picker(app).size.should eq(Fangui::UI::Layout.values.size)
+        picker(app).size.should eq(Fantui::UI::Layout.values.size)
         app.handle(SpecHelpers.key(KC::Down))
-        app.layout.should eq(Fangui::UI::Layout::Full)
+        app.layout.should eq(Fantui::UI::Layout::Full)
         app.handle(SpecHelpers.key(KC::Up))
         app.handle(SpecHelpers.key(KC::Up)) # wraps around
-        app.layout.should eq(Fangui::UI::Layout::Zen)
+        app.layout.should eq(Fantui::UI::Layout::Zen)
         app.handle(SpecHelpers.key(KC::Enter))
-        Fangui::Config.load(path).layout.should eq("zen")
+        Fantui::Config.load(path).layout.should eq("zen")
 
         type(app, "/layout curve\r")
-        app.layout.should eq(Fangui::UI::Layout::Curve)
+        app.layout.should eq(Fantui::UI::Layout::Curve)
         type(app, "/layout\r")
         app.handle(SpecHelpers.key(KC::Down))
         app.handle(SpecHelpers.key(KC::CtrlC))
-        app.layout.should eq(Fangui::UI::Layout::Curve)
+        app.layout.should eq(Fantui::UI::Layout::Curve)
       end
     end
   end
@@ -247,7 +247,7 @@ describe Fangui::UI::App do
         app.session.status.delay_up.should eq(3)
         app.session.status.delay_down.should eq(20)
         app.notice.try(&.text).should eq("delay: heating 3s · cooling 20s")
-        loaded = Fangui::Config.load(path)
+        loaded = Fantui::Config.load(path)
         loaded.delay_up.should eq(3)
         loaded.delay_down.should eq(20)
       end
@@ -287,16 +287,16 @@ describe Fangui::UI::App do
     with_app do |app|
       type(app, "/vim\r/layout\r")
       type(app, "jj")
-      app.layout.should eq(Fangui::UI::Layout::Curve)
+      app.layout.should eq(Fantui::UI::Layout::Curve)
       type(app, "k")
-      app.layout.should eq(Fangui::UI::Layout::Full)
+      app.layout.should eq(Fantui::UI::Layout::Full)
       type(app, "/sta")
-      app.layout.should eq(Fangui::UI::Layout::Stats)
+      app.layout.should eq(Fantui::UI::Layout::Stats)
       app.handle(SpecHelpers.key(KC::Escape)) # back to the whole list
       picker(app).query.should eq("")
       type(app, "q")
       app.picker.should be_nil
-      app.layout.should eq(Fangui::UI::Layout::Default)
+      app.layout.should eq(Fantui::UI::Layout::Default)
     end
   end
 
@@ -319,16 +319,16 @@ describe Fangui::UI::App do
       app.record_sample(start + 2.seconds).should be_true
       app.history.size.should eq(2)
       app.history.last.temperature.should eq(app.session.status.effective_temperature)
-      (Fangui::UI::App::HISTORY_SIZE + 5).times { |i| app.record_sample(start + (10 + i * 2).seconds) }
-      app.history.size.should eq(Fangui::UI::App::HISTORY_SIZE)
+      (Fantui::UI::App::HISTORY_SIZE + 5).times { |i| app.record_sample(start + (10 + i * 2).seconds) }
+      app.history.size.should eq(Fantui::UI::App::HISTORY_SIZE)
     end
   end
 
   it "draws the pickers with an example of the highlighted item" do
     with_app do |app|
       draw = -> do
-        canvas = Fangui::TUI::Canvas.new(110, 30, app.theme.base)
-        Fangui::UI::Screen.new(canvas, app.state).draw
+        canvas = Fantui::TUI::Canvas.new(110, 30, app.theme.base)
+        Fantui::UI::Screen.new(canvas, app.state).draw
         canvas.to_lines.join('\n')
       end
       type(app, "/theme mono\r")

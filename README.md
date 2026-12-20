@@ -1,4 +1,4 @@
-# fangui
+# fantui
 
 ## Installation
 
@@ -7,12 +7,12 @@ Requirements: an Apple Silicon Mac (M1 or later).
 **Homebrew** (from the project's tap):
 
 ```sh
-brew install MatheusBasso99/fangui/fangui
-sudo fangui install      # once: installs the background daemon
+brew install MatheusBasso99/fantui/fantui
+sudo fantui install      # once: installs the background daemon
 ```
 
 The first command adds the tap by itself; once it is added, `brew install
-fangui` and `brew upgrade fangui` work by name. Homebrew builds fangui from
+fantui` and `brew upgrade fantui` work by name. Homebrew builds fantui from
 source, so the first install also fetches Crystal and LLVM as build
 dependencies.
 
@@ -20,23 +20,23 @@ dependencies.
 `brew install crystal`):
 
 ```sh
-make install             # builds and installs ~/.local/bin/fangui
-sudo ~/.local/bin/fangui install
+make install             # builds and installs ~/.local/bin/fantui
+sudo ~/.local/bin/fantui install
 ```
 
-`sudo fangui install` is the **only** command that needs `sudo`. It copies the
-binary to `/Library/PrivilegedHelperTools/fangui` and registers a LaunchDaemon
-(`/Library/LaunchDaemons/fangui.daemon.plist`) that applies the curve all the
+`sudo fantui install` is the **only** command that needs `sudo`. It copies the
+binary to `/Library/PrivilegedHelperTools/fantui` and registers a LaunchDaemon
+(`/Library/LaunchDaemons/fantui.daemon.plist`) that applies the curve all the
 time, including after a reboot. On the first install it starts from the curve
-you have already edited. After updating fangui (`brew upgrade`, or `git pull` +
-`make install`), run `sudo fangui install` again; the editor warns you when the
+you have already edited. After updating fantui (`brew upgrade`, or `git pull` +
+`make install`), run `sudo fantui install` again; the editor warns you when the
 daemon is a different version.
 
 To remove it:
 
 ```sh
-sudo fangui uninstall    # removes the daemon and hands the fans back to macOS
-brew uninstall fangui    # or: make uninstall
+sudo fantui uninstall    # removes the daemon and hands the fans back to macOS
+brew uninstall fantui    # or: make uninstall
 ```
 
 ## How it works
@@ -46,9 +46,9 @@ in the style of `mactop`. The SMC logic and the look come from
 [CurveFan](https://github.com/BeastOrange/CurveFan), ported to Crystal.
 
 ```
-  fangui  Apple M4 · 1 fan · 1000–4900 RPM                                           CURVE 20%
+  fantui  Apple M4 · 1 fan · 1000–4900 RPM                                           CURVE 20%
 ╭─ Fan ────────────────────────╮╭─ Temperatures ───────────────╮╭─ Control · delay ↑0s ↓5s ────╮
-│ 1639 RPM                     ││ CPU      55.8°C  max 57°     ││ State   fangui curve         │
+│ 1639 RPM                     ││ CPU      55.8°C  max 57°     ││ State   fantui curve         │
 │ ▕████░░░░░░░░░░░░░░░░░░▏ 16% ││ GPU      50.3°C              ││ Now     60°C → 20%           │
 │ range 1000–4900              ││ Memory   44.3°C              ││ Target  1764 RPM             │
 │ mode  manual                 ││ Curve    56.3°C  smoothed    ││ Editing 50°C → Auto          │
@@ -85,7 +85,7 @@ Auto ┤━━━━━━━━○━━━━━━━━━○━━━━━
   upper end of its column, so the curve steps exactly at a tick and the
   temperature marker lines up with the labels.
 - **Y axis — fan power:** `Auto`, `10%`, `20%` … `100%`.
-  - `Auto` = macOS controls the fan in that range (fangui touches nothing).
+  - `Auto` = macOS controls the fan in that range (fantui touches nothing).
   - `10–100%` = a fraction of the fan's RPM range (0% = minimum, 100% =
     maximum; on an M4 with 1000–4900 RPM, 30% = 2170 RPM).
 - **Curve temperature:** the hotter of the CPU average and the GPU average,
@@ -104,19 +104,19 @@ than M5.
 ## Usage
 
 ```sh
-fangui           # opens the editor and turns the curve on; after you quit (q) it keeps running
-fangui stop      # hands the fans back to macOS until the next `fangui` or `fangui start`
-fangui start     # turns the curve back on without opening the editor
-fangui status    # what the daemon is doing (temperature, column, RPM)
-fangui --demo    # simulated hardware — nothing is read from or written to the SMC
+fantui           # opens the editor and turns the curve on; after you quit (q) it keeps running
+fantui stop      # hands the fans back to macOS until the next `fantui` or `fantui start`
+fantui start     # turns the curve back on without opening the editor
+fantui status    # what the daemon is doing (temperature, column, RPM)
+fantui --demo    # simulated hardware — nothing is read from or written to the SMC
 ```
 
 None of these need `sudo`: the editor only talks to the daemon over a socket.
-`fangui stop` is remembered: after a reboot the fans stay with macOS until you
-run `fangui` or `fangui start`.
+`fantui stop` is remembered: after a reboot the fans stay with macOS until you
+run `fantui` or `fantui start`.
 
-Without the daemon installed, `fangui` only monitors (it shows what the curve
-would do), and `sudo fangui` controls the fan only while the editor is open (as
+Without the daemon installed, `fantui` only monitors (it shows what the curve
+would do), and `sudo fantui` controls the fan only while the editor is open (as
 in v0.1).
 
 ### Keys
@@ -154,14 +154,14 @@ an example of it.
 
 ### Themes
 
-`/theme` offers 103 themes: `fangui` (the classic look, on your terminal's own
+`/theme` offers 103 themes: `fantui` (the classic look, on your terminal's own
 background) and the 102 palettes of the
 [wavellite](https://sol-vin.github.io/wavellite/) catalog, with their names and
 colors — Warm Paper, Monokai, Trash80, Solarized Dark, Catppuccin Mocha, Tokyo
 Midnight, Pico-8 and so on. `/theme monokai` or `/theme solarized dark` applies
 one directly; a partial name such as `/theme solar` opens the picker filtered.
 
-A catalog palette has no "cool / warm / hot" colors, so fangui picks them: its
+A catalog palette has no "cool / warm / hot" colors, so fantui picks them: its
 green, orange and red when it has them, otherwise its coolest color, a neutral
 and its warmest (or brightest) one. Colors too faint to read on the theme's
 background fall back to its text color. Themes need a terminal with 24-bit
@@ -207,8 +207,8 @@ keep applying after the editor closes.
 ### Saved settings
 
 Every change to the curve or the delay goes straight to the daemon
-(`/Library/Application Support/fangui/state.json`) and is also saved in
-`~/.config/fangui/config.json`, along with vim mode, the theme and the layout:
+(`/Library/Application Support/fantui/state.json`) and is also saved in
+`~/.config/fantui/config.json`, along with vim mode, the theme and the layout:
 
 ```json
 {
@@ -225,10 +225,10 @@ Every change to the curve or the delay goes straight to the daemon
 
 ## Safety
 
-Manual fan control carries a thermal risk. fangui hands the fan back to macOS
+Manual fan control carries a thermal risk. fantui hands the fan back to macOS
 (automatic mode) whenever:
 
-- you run `fangui stop` or `sudo fangui uninstall`;
+- you run `fantui stop` or `sudo fantui uninstall`;
 - the current column is `Auto`;
 - the temperature goes above **105°C** (thermal guard);
 - the sensors stop answering or the SMC returns an error;
@@ -237,20 +237,20 @@ Manual fan control carries a thermal risk. fangui hands the fan back to macOS
 
 If the daemon crashes or is killed, launchd restarts it within ~10 s
 (`KeepAlive`), and it picks the curve back up (or stays stopped, if you had run
-`fangui stop`). The log is `/var/log/fangui.log`, one line per state change.
+`fantui stop`). The log is `/var/log/fantui.log`, one line per state change.
 
 The daemon runs as root, so:
 
-- the socket `/var/run/fangui.sock` only accepts root and the user logged in at
+- the socket `/var/run/fantui.sock` only accepts root and the user logged in at
   the Mac's screen (checked with `getpeereid`, like CurveFan's
   `isAuthorizedPeer`); anyone else gets `not allowed`;
 - libgc and pcre2 are linked statically: the binary only loads libraries that
   ship with macOS (`/usr/lib`, `/System`), never from `/opt/homebrew`, which
-  the user can write to. `fangui install` checks this with `otool -L` and
+  the user can write to. `fantui install` checks this with `otool -L` and
   refuses to install otherwise;
 - the helper lives in `/Library/PrivilegedHelperTools`, owned by root, not in
   Homebrew's directory;
-- user files (`~/.config/fangui`) are read and written with the user's
+- user files (`~/.config/fantui`) are read and written with the user's
   privileges, even under `sudo`.
 
 ## Memory
@@ -277,22 +277,22 @@ blocked if either fails.
 Layout:
 
 ```
-src/main.cr               entry point of the `fangui` command
-src/fangui.cr             the Fangui module: version and requires
-src/fangui/smc/           AppleSMC access over IOKit + simulator (--demo/specs)
-src/fangui/hardware.cr    fans, sensors, manual-mode unlock/restore
-src/fangui/curve.cr       step curve (temperature columns × levels)
-src/fangui/controller.cr  applies the curve every second, hands back to macOS
-src/fangui/daemon/        daemon (socket, state, launchd install/uninstall)
-src/fangui/config.cr      ~/.config/fangui/config.json
-src/fangui/tui/           raw terminal, keys, canvas, colors, themes
-src/fangui/ui/            screen, layouts, chart, pickers, app (keys/commands), session, loop
+src/main.cr               entry point of the `fantui` command
+src/fantui.cr             the Fantui module: version and requires
+src/fantui/smc/           AppleSMC access over IOKit + simulator (--demo/specs)
+src/fantui/hardware.cr    fans, sensors, manual-mode unlock/restore
+src/fantui/curve.cr       step curve (temperature columns × levels)
+src/fantui/controller.cr  applies the curve every second, hands back to macOS
+src/fantui/daemon/        daemon (socket, state, launchd install/uninstall)
+src/fantui/config.cr      ~/.config/fantui/config.json
+src/fantui/tui/           raw terminal, keys, canvas, colors, themes
+src/fantui/ui/            screen, layouts, chart, pickers, app (keys/commands), session, loop
 bench/                    daemon memory benchmark
 packaging/homebrew/       Homebrew formula (for the tap)
 ```
 
-Releases: `packaging/homebrew/fangui.rb` is the template of the formula
-published in the [`homebrew-fangui`](https://github.com/MatheusBasso99/homebrew-fangui)
+Releases: `packaging/homebrew/fantui.rb` is the template of the formula
+published in the [`homebrew-fantui`](https://github.com/MatheusBasso99/homebrew-fantui)
 tap; the steps for a new version are at the top of that file.
 
 ## Credits

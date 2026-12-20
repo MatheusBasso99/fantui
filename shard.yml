@@ -1,14 +1,14 @@
-name: fangui
+name: fantui
 version: 0.3.0
 
 description: |
-  fangui — terminal fan-curve controller for Apple Silicon Macs.
+  fantui — terminal fan-curve controller for Apple Silicon Macs.
 
 authors:
   - Matheus Basso <mfsb13@gmail.com>
 
 targets:
-  fangui:
+  fantui:
     main: src/main.cr
   # Linter, built into bin/ameba by `make setup` (used by the pre-commit hook).
   ameba:

@@ -1,25 +1,25 @@
 require "../spec_helper"
 
 private def with_store(&)
-  dir = File.tempname("fangui-state")
-  yield Fangui::Daemon::StateStore.new(Path.new(dir, "state.json")), dir
+  dir = File.tempname("fantui-state")
+  yield Fantui::Daemon::StateStore.new(Path.new(dir, "state.json")), dir
 ensure
   FileUtils.rm_rf(dir) if dir
 end
 
-describe Fangui::Daemon::StateStore do
+describe Fantui::Daemon::StateStore do
   it "starts with the curve on and the default levels" do
     with_store do |store|
       state = store.load
       state.active?.should be_true
-      state.curve.should eq(Fangui::Curve::DEFAULT)
+      state.curve.should eq(Fantui::Curve::DEFAULT)
     end
   end
 
   it "saves and loads, readable by everyone but written by its owner only" do
     with_store do |store|
       curve = [30, nil, nil, 20, 40, 60, 80, 100, 100] of Int32?
-      store.save(Fangui::Daemon::StateStore::State.new(false, curve))
+      store.save(Fantui::Daemon::StateStore::State.new(false, curve))
       loaded = store.load
       loaded.active?.should be_false
       loaded.curve.should eq(curve)
@@ -31,9 +31,9 @@ describe Fangui::Daemon::StateStore do
     with_store do |store, dir|
       Dir.mkdir_p(dir)
       File.write(store.path, "{not json")
-      store.load.curve.should eq(Fangui::Curve::DEFAULT)
+      store.load.curve.should eq(Fantui::Curve::DEFAULT)
       File.write(store.path, %({"active":false,"curve":[1,2,3]}))
-      store.load.curve.should eq(Fangui::Curve::DEFAULT)
+      store.load.curve.should eq(Fantui::Curve::DEFAULT)
     end
   end
 end

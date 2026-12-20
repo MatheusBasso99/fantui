@@ -1,6 +1,6 @@
 # Daemon memory benchmarks
 
-`fangui daemon` runs all the time, so the goal was the lowest possible RAM use
+`fantui daemon` runs all the time, so the goal was the lowest possible RAM use
 without spending CPU on it.
 
 ## How to measure

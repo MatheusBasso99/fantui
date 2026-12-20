@@ -2,18 +2,18 @@ require "../spec_helper"
 
 # A demo daemon serving on a temp socket for the block.
 private def with_daemon(&)
-  dir = File.tempname("fangui-session")
+  dir = File.tempname("fantui-session")
   Dir.mkdir_p(dir)
   _, hardware = SpecHelpers.hardware(55.0)
-  store = Fangui::Daemon::StateStore.new(Path.new(dir, "state.json"))
-  server = Fangui::Daemon::Server.new(hardware, store, File.join(dir, "d.sock"), IO::Memory.new)
+  store = Fantui::Daemon::StateStore.new(Path.new(dir, "state.json"))
+  server = Fantui::Daemon::Server.new(hardware, store, File.join(dir, "d.sock"), IO::Memory.new)
   done = Channel(Nil).new
   spawn do
     server.run
     done.send(nil)
   end
   sleep 50.milliseconds
-  yield Fangui::Daemon::Client.new(server.socket_path), server
+  yield Fantui::Daemon::Client.new(server.socket_path), server
 ensure
   if server
     server.shutdown
@@ -22,10 +22,10 @@ ensure
   FileUtils.rm_rf(dir) if dir
 end
 
-describe Fangui::UI::RemoteSession do
+describe Fantui::UI::RemoteSession do
   it "sends edits to the daemon and leaves the curve on when closed" do
     with_daemon do |client, server|
-      session = Fangui::UI::RemoteSession.new(client, client.start)
+      session = Fantui::UI::RemoteSession.new(client, client.start)
       session.daemon?.should be_true
       session.notice.should be_nil
 
@@ -41,7 +41,7 @@ describe Fangui::UI::RemoteSession do
       client.stop
       session.finish
       server.controller.active?.should be_true
-      session.farewell.to_s.should contain("fangui stop")
+      session.farewell.to_s.should contain("fantui stop")
     end
   end
 
@@ -49,25 +49,25 @@ describe Fangui::UI::RemoteSession do
     with_daemon do |client|
       status = client.status
       status.version = "0.0.1"
-      Fangui::UI::RemoteSession.new(client, status).notice.to_s.should contain("sudo fangui install")
+      Fantui::UI::RemoteSession.new(client, status).notice.to_s.should contain("sudo fantui install")
     end
   end
 
   it "reports a daemon that went away instead of crashing" do
     status = with_daemon(&.status)
-    session = Fangui::UI::RemoteSession.new(Fangui::Daemon::Client.new("/nonexistent/fangui.sock"), status)
-    session.curve_changed(Fangui::Curve::DEFAULT.dup).should_not be_nil
+    session = Fantui::UI::RemoteSession.new(Fantui::Daemon::Client.new("/nonexistent/fantui.sock"), status)
+    session.curve_changed(Fantui::Curve::DEFAULT.dup).should_not be_nil
     session.finish
     session.farewell.to_s.should contain("could not reach the daemon")
   end
 end
 
-describe Fangui::UI::LocalSession do
+describe Fantui::UI::LocalSession do
   it "drives the fans itself and hands them back when closed" do
     backend, hardware = SpecHelpers.hardware(55.0)
-    controller = Fangui::Controller.new(hardware, Fangui::Curve.new, true)
+    controller = Fantui::Controller.new(hardware, Fantui::Curve.new, true)
     controller.tick
-    session = Fangui::UI::LocalSession.new(controller, hardware)
+    session = Fantui::UI::LocalSession.new(controller, hardware)
     session.daemon?.should be_false
     backend.value("F0Md").should eq(1.0)
     session.finish

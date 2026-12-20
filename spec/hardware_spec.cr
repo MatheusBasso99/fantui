@@ -1,6 +1,6 @@
 require "./spec_helper"
 
-describe Fangui::Hardware do
+describe Fantui::Hardware do
   it "discovers CPU, GPU and memory sensors" do
     _, hardware = SpecHelpers.hardware(temperature: 60.0)
     hardware.cpu_keys.should_not be_empty
@@ -20,7 +20,7 @@ describe Fangui::Hardware do
     fan = hardware.fan(0)
     fan.min.should eq(1000.0)
     fan.max.should eq(4900.0)
-    fan.mode.should eq(Fangui::FanMode::Auto)
+    fan.mode.should eq(Fantui::FanMode::Auto)
   end
 
   it "unlocks with the mode key alone when there is no Ftst (M4 on macOS 27, M5)" do
@@ -47,16 +47,16 @@ describe Fangui::Hardware do
   end
 
   it "recognises Apple Silicon" do
-    Fangui::Hardware.apple_silicon?("Apple M4").should be_true
-    Fangui::Hardware.apple_silicon?("Intel(R) Core(TM) i9").should be_false
+    Fantui::Hardware.apple_silicon?("Apple M4").should be_true
+    Fantui::Hardware.apple_silicon?("Intel(R) Core(TM) i9").should be_false
   end
 
   it "reads the M-series generation, including chips newer than M5" do
-    Fangui::Hardware.generation("Apple M1").should eq(1)
-    Fangui::Hardware.generation("Apple M4 Pro").should eq(4)
-    Fangui::Hardware.generation("Apple M6").should eq(6)
-    Fangui::Hardware.generation("Apple M10 Max").should eq(10)
-    Fangui::Hardware.generation("Intel(R) Core(TM) i9").should be_nil
-    Fangui::Hardware.generation("Apple Mystery").should be_nil
+    Fantui::Hardware.generation("Apple M1").should eq(1)
+    Fantui::Hardware.generation("Apple M4 Pro").should eq(4)
+    Fantui::Hardware.generation("Apple M6").should eq(6)
+    Fantui::Hardware.generation("Apple M10 Max").should eq(10)
+    Fantui::Hardware.generation("Intel(R) Core(TM) i9").should be_nil
+    Fantui::Hardware.generation("Apple Mystery").should be_nil
   end
 end

@@ -1,7 +1,7 @@
 # Third-party notices
 
-fangui ports parts of **CurveFan** (https://github.com/BeastOrange/CurveFan) to Crystal:
-the AppleSMC IOKit access (`src/fangui/smc/`), the SMC data decoding, the fan
+fantui ports parts of **CurveFan** (https://github.com/BeastOrange/CurveFan) to Crystal:
+the AppleSMC IOKit access (`src/fantui/smc/`), the SMC data decoding, the fan
 unlock/restore sequence, the rate limiting of the fan curve and the look of the UI.
 
 ```
@@ -30,7 +30,7 @@ SOFTWARE.
 
 ---
 
-The themes of `/theme` (`src/fangui/tui/themes.cr`) take their names and colors from
+The themes of `/theme` (`src/fantui/tui/themes.cr`) take their names and colors from
 the palette catalog of **wavellite** (https://github.com/sol-vin/wavellite,
 https://sol-vin.github.io/wavellite/). No code was taken, only the palette data.
 

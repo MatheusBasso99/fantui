@@ -1,17 +1,17 @@
 require "../spec_helper"
 
-private def theme(name : String) : Fangui::TUI::Palette
-  Fangui::TUI::Themes.find(name) || raise "no theme #{name}"
+private def theme(name : String) : Fantui::TUI::Palette
+  Fantui::TUI::Themes.find(name) || raise "no theme #{name}"
 end
 
-private def hex(value : Int32) : Fangui::TUI::RGB
-  Fangui::TUI::RGB.hex(value)
+private def hex(value : Int32) : Fantui::TUI::RGB
+  Fantui::TUI::RGB.hex(value)
 end
 
-describe Fangui::TUI::Themes do
+describe Fantui::TUI::Themes do
   it "offers the classic look first, then the whole catalog, each with its own id" do
-    themes = Fangui::TUI::Themes.all
-    themes.first.should eq(Fangui::TUI::Theme::DEFAULT)
+    themes = Fantui::TUI::Themes.all
+    themes.first.should eq(Fantui::TUI::Theme::DEFAULT)
     themes.size.should eq(103)
     themes.map(&.id).uniq!.size.should eq(themes.size)
     themes.map(&.name).should contain("Warm Paper")
@@ -19,12 +19,12 @@ describe Fangui::TUI::Themes do
   end
 
   it "finds a theme by id, by name or by the only match" do
-    Fangui::TUI::Themes.find("monokai").try(&.name).should eq("Monokai")
-    Fangui::TUI::Themes.find("Solarized Dark").try(&.id).should eq("solarized_dark")
-    Fangui::TUI::Themes.find("catpp").try(&.id).should eq("catppuccin_mocha")
-    Fangui::TUI::Themes.find("solarized").should be_nil # two of them
-    Fangui::TUI::Themes.find("no such theme").should be_nil
-    Fangui::TUI::Themes.find("").should be_nil
+    Fantui::TUI::Themes.find("monokai").try(&.name).should eq("Monokai")
+    Fantui::TUI::Themes.find("Solarized Dark").try(&.id).should eq("solarized_dark")
+    Fantui::TUI::Themes.find("catpp").try(&.id).should eq("catppuccin_mocha")
+    Fantui::TUI::Themes.find("solarized").should be_nil # two of them
+    Fantui::TUI::Themes.find("no such theme").should be_nil
+    Fantui::TUI::Themes.find("").should be_nil
   end
 
   it "takes the catalog's colors as they are" do
@@ -51,7 +51,7 @@ describe Fangui::TUI::Themes do
   end
 
   it "keeps every theme readable on its background" do
-    Fangui::TUI::Themes.all.each do |theme|
+    Fantui::TUI::Themes.all.each do |theme|
       background = theme.bg || hex(0x101012)
       {theme.text, theme.accent, theme.ok, theme.warn, theme.hot, theme.special, theme.dim}.each do |color|
         (color.contrast(background) >= 2).should be_true, "#{theme.id}: #{color} on #{background}"
@@ -62,7 +62,7 @@ describe Fangui::TUI::Themes do
   end
 end
 
-describe Fangui::TUI::RGB do
+describe Fantui::TUI::RGB do
   it "mixes, and measures contrast and hue" do
     hex(0x000000).mix(hex(0xffffff), 0.5).should eq(hex(0x808080))
     hex(0x000000).contrast(hex(0xffffff)).should be_close(21.0, 0.01)
