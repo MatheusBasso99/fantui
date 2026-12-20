@@ -12,7 +12,7 @@ STATIC_DIR := build/static-libs
 # Measured in bench/README.md: 11 threads -> 1, -0.3 to -0.5 MB, -30% CPU.
 CRYSTAL_FLAGS ?= --release --no-debug -Dwithout_mt
 
-.PHONY: build setup lint test check install uninstall demo clean
+.PHONY: build setup lint test check install uninstall demo demo-gif clean
 
 build: bin/fantui
 
@@ -44,6 +44,16 @@ uninstall:
 
 demo: bin/fantui
 	bin/fantui --demo
+
+# The README's GIF: vhs records assets/demo.tape (about 5 minutes), then ffmpeg
+# crops the margin vhs leaves around the terminal (the crop matches the tape's
+# Width, Height and FontSize), drops repeated frames and encodes assets/demo.gif.
+demo-gif: bin/fantui
+	rm -rf build/demo && mkdir -p build/demo
+	vhs assets/demo.tape
+	ffmpeg -v error -y -framerate 20 -i build/demo/frames/frame-text-%05d.png \
+	  -vf "crop=1170:666:15:7,mpdecimate=hi=1:lo=1:frac=0,split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" \
+	  -fps_mode vfr -loop 0 assets/demo.gif
 
 clean:
 	rm -rf bin/fantui build

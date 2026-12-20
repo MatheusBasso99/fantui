@@ -45,39 +45,9 @@ A predefined fan curve for Apple Silicon Macs (M1 or later), right in the termin
 in the style of `mactop`. The SMC logic and the look come from
 [CurveFan](https://github.com/BeastOrange/CurveFan), ported to Crystal.
 
-```
-  fantui  Apple M4 · 1 fan · 1000–4900 RPM                                           CURVE 20%
-╭─ Fan ────────────────────────╮╭─ Temperatures ───────────────╮╭─ Control · delay ↑0s ↓5s ────╮
-│ 1639 RPM                     ││ CPU      55.8°C  max 57°     ││ State   fantui curve         │
-│ ▕████░░░░░░░░░░░░░░░░░░▏ 16% ││ GPU      50.3°C              ││ Now     60°C → 20%           │
-│ range 1000–4900              ││ Memory   44.3°C              ││ Target  1764 RPM             │
-│ mode  manual                 ││ Curve    56.3°C  smoothed    ││ Editing 50°C → Auto          │
-╰──────────────────────────────╯╰──────────────────────────────╯╰──────────────────────────────╯
-                                     56.3°C
-     ╭─ Fan curve ──────────────────────▼──────────────────────────────────────────────────────╮
-     │                                  ┊                                                      │
-     │                                  ┊                                                      │
-     │                                  ┊                                                      │
-     │                                  ┊                                                      │
-100% ┤┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┊┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┏━━━━━━━━━●━━━━━━━━━●│
- 90% ┤┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┊┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┃┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈│
- 80% ┤┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┊┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┏━━━━━━━━━●┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈│
- 70% ┤┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┊┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┃┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈│
- 60% ┤┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┊┈┈┈┈┈┈┈┈┈┈┈┈┈┏━━━━━━━━━●┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈│
- 50% ┤┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┊┈┈┈┈┈┈┈┈┈┈┈┈┈┃┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈│
- 40% ┤┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┊┈┈┈┏━━━━━━━━━●┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈│
- 30% ┤┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┊┈┈┈┃┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈│
- 20% ┤┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┏━━━━━━━━━●┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈│
- 10% ┤┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈Auto┃┈┈┈┈┈┊┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈│
-Auto ┤━━━━━━━━○━━━━━━━━━○━━━━━━━━━◉┈┈┈┈┈┊┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈┈│
-     │                                  ┊                                                      │
-     │                                  ┊                                                      │
-     │                                  ┊                                                      │
-     ╰────────┬─────────┬─────────┬─────────┬─────────┬─────────┬─────────┬─────────┬─────────┬╯
-            <30°C      40°C      50°C      60°C      70°C      80°C      90°C     100°C   100°C<
+![fantui switching layouts, then themes, then editing the fan curve](assets/demo.gif)
 
- ←/→ temperature   ↑/↓ power   / command   q quit
-```
+<sub>Recorded with `fantui --demo` (simulated fan and sensors).</sub>
 
 - **X axis — temperature:** `<30°C`, `40°C`, `50°C`, … `100°C`, `100°C<`. The
   `N°C` column covers temperatures from `N-10` to `N` (e.g. `40°C` = 30–40°C).
@@ -267,6 +237,7 @@ hypotheses tested and results: [`bench/README.md`](bench/README.md).
 make setup    # shards install + builds bin/ameba + enables the pre-commit hook
 make check    # ameba + crystal spec
 make demo     # runs on simulated hardware
+make demo-gif # re-records assets/demo.gif (needs vhs: brew install vhs)
 bench/daemon_memory.sh -m real -l poll -d 300   # daemon RAM benchmark
 ```
 
@@ -288,6 +259,7 @@ src/fantui/config.cr      ~/.config/fantui/config.json
 src/fantui/tui/           raw terminal, keys, canvas, colors, themes
 src/fantui/ui/            screen, layouts, chart, pickers, app (keys/commands), session, loop
 bench/                    daemon memory benchmark
+assets/                   the README's demo GIF and the vhs tape that records it
 packaging/homebrew/       Homebrew formula (for the tap)
 ```
 
