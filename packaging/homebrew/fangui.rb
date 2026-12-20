@@ -2,15 +2,15 @@
 #
 #   1. Create the GitHub repository OWNER/homebrew-fangui and put this file
 #      in it as Formula/fangui.rb.
-#   2. Tag a release of fangui (v0.2.0), then fill in `url` and `sha256`:
-#        curl -sL https://github.com/OWNER/fangui/archive/refs/tags/v0.2.0.tar.gz | shasum -a 256
+#   2. Tag a release of fangui (v0.2.1), then fill in `url` and `sha256`:
+#        curl -sL https://github.com/OWNER/fangui/archive/refs/tags/v0.2.1.tar.gz | shasum -a 256
 #   3. Users install it with:
 #        brew install OWNER/fangui/fangui
 #        sudo fangui install
 class Fangui < Formula
   desc "Fan curve controller for Apple Silicon Macs, in the terminal"
   homepage "https://github.com/OWNER/fangui"
-  url "https://github.com/OWNER/fangui/archive/refs/tags/v0.2.0.tar.gz"
+  url "https://github.com/OWNER/fangui/archive/refs/tags/v0.2.1.tar.gz"
   sha256 "0000000000000000000000000000000000000000000000000000000000000000"
   license "MIT"
   head "https://github.com/OWNER/fangui.git", branch: "main"

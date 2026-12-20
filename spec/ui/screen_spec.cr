@@ -81,20 +81,21 @@ describe FanGui::UI::Screen do
     render(60, 20).join('\n').should contain("fangui needs a 72×24 terminal")
   end
 
-  it "says until when hysteresis holds the column" do
-    _, hardware = SpecHelpers.hardware(temperature: 39.5)
-    curve = FanGui::Curve.new([nil, nil, 100, 30, 100, 100, 100, 100, 100] of Int32?)
+  it "counts down to the lower level while the step-down delay runs" do
+    _, hardware = SpecHelpers.hardware(temperature: 39.2)
+    curve = FanGui::Curve.new([nil, nil, 10, 30, 100, 100, 100, 100, 100] of Int32?)
     controller = FanGui::Controller.new(hardware, curve, true)
     controller.tick
     status = controller.status
-    status.effective_temperature = 39.5
     status.active_column = 2 # came down from above 40°C
-    status.level = 100
+    status.level = 10
+    status.step_down_column = 1
+    status.step_down_in = 2.4
     state = FanGui::UI::ScreenState.new(chip: "Apple M4", demo: false, vim_mode: false, curve: curve,
       selected: 2, status: status, daemon: true, command: nil, notice: nil, help: false)
     canvas = FanGui::TUI::Canvas.new(110, 34)
     FanGui::UI::Screen.new(canvas, state).draw
-    canvas.to_lines.join('\n').should contain("Now     50°C → 100%  until 38°C")
+    canvas.to_lines.join('\n').should contain("Now     50°C → 10%  Auto in 3s")
   end
 
   it "shows vim hints and badges" do

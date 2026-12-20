@@ -9,6 +9,11 @@ module FanGui
     MAX_TEMPERATURE_CHANGE_PER_SECOND =   3.0
     # Above this (°C) fangui always hands the fans back to macOS.
     THERMAL_GUARD = 105.0
+    # Seconds the temperature must stay in a lower column before the curve
+    # follows it down; going up is immediate. The curve always ends up on
+    # the temperature's own column — this only keeps a 1-2 s spike from
+    # flipping the fan between manual and macOS.
+    STEP_DOWN_DELAY = 5.0
 
     enum State
       Monitor   # cannot write to the SMC (not root): only shows what it would do
@@ -25,6 +30,8 @@ module FanGui
     getter temperatures = Temperatures.new(nil, nil, nil, nil)
     getter effective_temperature : Float64?
     getter active_column : Int32?
+    # The lower column the temperature is in while STEP_DOWN_DELAY runs.
+    getter step_down_column : Int32?
     getter state = State::Monitor
     getter error : String?
     getter targets = {} of Int32 => Float64
@@ -33,6 +40,7 @@ module FanGui
     getter? active = true
 
     @controlled = Set(Int32).new
+    @below_for = 0.0
     @stopped = false
     @last_tick : Time::Instant?
     @wake = Channel(Nil).new(1)
@@ -76,6 +84,8 @@ module FanGui
         status.effective_temperature = @effective_temperature
         status.active_column = @active_column
         status.level = level
+        status.step_down_column = @step_down_column
+        status.step_down_in = step_down_in
         status.targets = @targets.dup
         status.curve = @curve.levels.dup
         status.error = @error
@@ -111,14 +121,14 @@ module FanGui
       @error = nil
 
       unless raw = @temperatures.control
-        @effective_temperature = @active_column = nil
+        @effective_temperature = @active_column = @step_down_column = nil
         return hand_back(State::NoSensors)
       end
 
       effective = Controller.rate_limited(@effective_temperature || raw, raw,
         MAX_TEMPERATURE_CHANGE_PER_SECOND * interval)
       @effective_temperature = effective
-      @active_column = column = @curve.column_for(effective, @active_column)
+      @active_column = column = follow(effective, interval)
 
       if @fans.empty?
         hand_back(State::NoFans)
@@ -152,10 +162,33 @@ module FanGui
       poke
     end
 
+    # Seconds left before the curve steps down to `step_down_column`.
+    def step_down_in : Float64?
+      (STEP_DOWN_DELAY - @below_for).clamp(0.0, STEP_DOWN_DELAY) if @step_down_column
+    end
+
     def self.rate_limited(current : Float64, target : Float64, max_change : Float64) : Float64
       delta = target - current
       return target if delta.abs <= max_change
       current + (delta > 0 ? max_change : -max_change)
+    end
+
+    # The column the curve uses: the temperature's own column, except that a
+    # lower one takes over only once it has lasted STEP_DOWN_DELAY.
+    private def follow(temperature : Float64, interval : Float64) : Int32
+      target = Curve.column_of(temperature)
+      current = @active_column
+      if current.nil? || target >= current
+        @step_down_column = nil
+        @below_for = 0.0
+        return target
+      end
+      @below_for = @step_down_column ? @below_for + interval : 0.0
+      @step_down_column = target
+      return current if @below_for < STEP_DOWN_DELAY
+      @step_down_column = nil
+      @below_for = 0.0
+      target
     end
 
     private def drive(level : Int32, interval : Float64) : Nil
@@ -215,6 +248,8 @@ module FanGui
     property temperatures : Temperatures = Temperatures.new(nil, nil, nil, nil)
     property effective_temperature : Float64?
     property active_column : Int32?
+    property step_down_column : Int32?
+    property step_down_in : Float64?
     property level : Int32?
     property targets : Hash(Int32, Float64) = {} of Int32 => Float64
     property curve : Array(Int32?) = Curve::DEFAULT.dup

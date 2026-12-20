@@ -174,10 +174,7 @@ module FanGui
         if column = status.active_column
           now = "#{Curve.label(column)} → #{Curve.level_label(status.level)}"
           after = @canvas.text(x + 10, 3, now, Theme.fg(Theme::TEXT))
-          # Hysteresis: the temperature is already in a lower column.
-          status.effective_temperature.try { |temp| Curve.held_until(column, temp) }.try do |release|
-            @canvas.text(after + 2, 3, "until #{release.round.to_i}°C", Theme.fg(Theme::SECONDARY))
-          end
+          step_down_hint.try { |hint| @canvas.text(after + 2, 3, hint, Theme.fg(Theme::SECONDARY)) }
         else
           @canvas.text(x + 10, 3, "—", label)
         end
@@ -191,6 +188,17 @@ module FanGui
         selected = @state.selected
         edit = "#{Curve.label(selected)} → #{Curve.level_label(@state.curve[selected])}"
         @canvas.text(x + 10, 5, edit, Theme.fg(Theme::ACCENT, bold: true))
+      end
+
+      # "Auto in 3s": the temperature already fell into a lower column whose
+      # level the curve applies once Controller::STEP_DOWN_DELAY has passed.
+      private def step_down_hint : String?
+        lower = status.step_down_column
+        wait = status.step_down_in
+        return unless lower && wait
+        next_level = status.curve[lower]?
+        return if next_level == status.level
+        "#{Curve.level_label(next_level)} in #{wait.ceil.to_i}s"
       end
 
       private def state_description : String

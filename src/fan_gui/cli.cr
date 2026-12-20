@@ -155,6 +155,10 @@ module FanGui
         status.effective_temperature.try { |temp| io << "\n  temperature  " << temp.round(1) << "°C" }
         status.active_column.try do |column|
           io << "\n  column       " << Curve.label(column) << " → " << Curve.level_label(status.level)
+          status.step_down_in.try do |wait|
+            lower = status.step_down_column.try { |index| status.curve[index]? }
+            io << " (" << Curve.level_label(lower) << " in " << wait.ceil.to_i << "s)" if lower != status.level
+          end
         end
         status.fans.each do |fan|
           io << "\n  fan " << fan.index << "        " << fan.actual.round.to_i << " RPM (" << fan.mode.to_s.downcase
@@ -162,6 +166,10 @@ module FanGui
           io << ")"
         end
         status.error.try { |error| io << "\n  error        " << error }
+        if status.version != VERSION
+          io << "\n  update       the daemon is " << status.version << ", this is " << VERSION
+          io << ": sudo fangui install"
+        end
       end
     end
 

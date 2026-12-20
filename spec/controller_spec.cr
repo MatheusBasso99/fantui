@@ -113,6 +113,60 @@ describe FanGui::Controller do
     FanGui::Controller.rate_limited(1000.0, 1200.0, 600.0).should eq(1200.0)
   end
 
+  describe "following the temperature down" do
+    # The user's curve: 40°C column (30-40°C) Auto, 50°C column (40-50°C) 10%.
+    levels = [nil, nil, 10, 30, 100, 100, 100, 100, 100] of Int32?
+
+    it "goes back to Auto below 40°C once the step-down delay has passed" do
+      backend, controller = controller(45.0, levels)
+      controller.tick(1.0)
+      controller.active_column.should eq(2)
+      controller.state.should eq(FanGui::Controller::State::Curve)
+
+      backend.temperature = 35.0
+      controller.tick(1.0) # smoothed to ~42°C: still the 50°C column
+      controller.step_down_column.should be_nil
+      controller.tick(1.0) # ~39°C: below 40°C, the delay starts
+      controller.active_column.should eq(2)
+      controller.step_down_column.should eq(1)
+      controller.step_down_in.should eq(FanGui::Controller::STEP_DOWN_DELAY)
+
+      4.times { controller.tick(1.0) }
+      controller.active_column.should eq(2)
+      controller.step_down_in.should eq(1.0)
+      controller.tick(1.0)
+      controller.active_column.should eq(1)
+      controller.state.should eq(FanGui::Controller::State::Auto)
+      backend.value("F0Md").should eq(0.0) # back to macOS
+      controller.step_down_column.should be_nil
+      controller.step_down_in.should be_nil
+    end
+
+    it "steps up at once" do
+      backend, controller = controller(35.0, levels)
+      controller.tick(1.0)
+      controller.state.should eq(FanGui::Controller::State::Auto)
+      backend.temperature = 45.0
+      controller.tick(1.0) # ~38°C
+      controller.tick(1.0) # ~41°C: the 50°C column right away
+      controller.active_column.should eq(2)
+      controller.state.should eq(FanGui::Controller::State::Curve)
+    end
+
+    it "ignores a dip shorter than the delay" do
+      backend, controller = controller(41.0, levels)
+      controller.tick(1.0)
+      backend.temperature = 38.0
+      controller.tick(1.0)
+      controller.step_down_column.should eq(1)
+      backend.temperature = 41.0
+      controller.tick(1.0)
+      controller.step_down_column.should be_nil
+      controller.active_column.should eq(2)
+      backend.writes.count { |write| write == {"F0Md", 0.0} }.should eq(0) # never handed back
+    end
+  end
+
   describe "fangui stop / start" do
     it "hands the fans back while stopped and keeps the curve" do
       levels = [nil, nil, nil, 30, 30, 30, 30, 30, 30] of Int32?
@@ -158,5 +212,6 @@ describe FanGui::Controller do
     status.temperatures.control.should eq(controller.temperatures.control)
     status.targets.should eq(controller.targets)
     status.can_write?.should be_true
+    status.step_down_column.should be_nil
   end
 end

@@ -50,10 +50,10 @@ Auto ┤━━━━━━━━○━━━━━━━━━○━━━━━
   - `10–100%` = a fraction of the fan's RPM range (0% = minimum, 100% =
     maximum; on an M4 with 1000–4900 RPM, 30% = 2170 RPM).
 - **Curve temperature:** the hotter of the CPU average and the GPU average,
-  smoothed (at most 3°C/s, as in CurveFan). To drop to a lower column, the
-  temperature has to fall 2°C below the threshold (hysteresis), so the fan does
-  not keep switching back and forth. While that holds, the Control card says so:
-  `Now 50°C → 100%  until 38°C`.
+  smoothed (at most 3°C/s, as in CurveFan). The curve always ends up on the
+  column the temperature is in: going up is immediate, and going down waits
+  5 seconds, so a 1–2 s spike does not flip the fan between manual and macOS.
+  During that wait the Control card counts down: `Now 50°C → 10%  Auto in 3s`.
 - **RPM:** moves toward the target by at most 600 RPM/s (as in CurveFan).
 
 Sensors are found by reading every SMC key (`Tp*`/`Te*` = CPU, `Tg*` = GPU,

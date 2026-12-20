@@ -1,5 +1,5 @@
 name: fan_gui
-version: 0.2.0
+version: 0.2.1
 
 description: |
   fangui — terminal fan-curve controller for Apple Silicon Macs.

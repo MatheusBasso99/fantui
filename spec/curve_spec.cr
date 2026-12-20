@@ -8,29 +8,13 @@ describe FanGui::Curve do
   end
 
   it "maps a temperature to its column (N°C covers N-10 < t <= N)" do
-    curve = FanGui::Curve.new
-    curve.column_for(20.0).should eq(0)
-    curve.column_for(30.0).should eq(0)
-    curve.column_for(30.1).should eq(1)
-    curve.column_for(40.0).should eq(1)
-    curve.column_for(99.9).should eq(7)
-    curve.column_for(100.5).should eq(8)
-  end
-
-  it "steps up at once but only steps down past the hysteresis" do
-    curve = FanGui::Curve.new
-    # the 70°C column covers 60-70°C: leaving it downwards needs < 58°C
-    curve.column_for(59.0, current: 4).should eq(4)
-    curve.column_for(57.9, current: 4).should eq(3)
-    curve.column_for(45.0, current: 4).should eq(2)
-    curve.column_for(71.0, current: 4).should eq(5)
-  end
-
-  it "says until when hysteresis holds a column" do
-    FanGui::Curve.held_until(2, 39.5).should eq(38.0) # 50°C column, already below 40°C
-    FanGui::Curve.held_until(2, 38.0).should be_nil   # steps down at 38°C
-    FanGui::Curve.held_until(2, 45.0).should be_nil   # really in the 50°C column
-    FanGui::Curve.held_until(0, 10.0).should be_nil
+    FanGui::Curve.column_of(20.0).should eq(0)
+    FanGui::Curve.column_of(30.0).should eq(0)
+    FanGui::Curve.column_of(30.1).should eq(1)
+    FanGui::Curve.column_of(39.2).should eq(1)
+    FanGui::Curve.column_of(40.0).should eq(1)
+    FanGui::Curve.column_of(99.9).should eq(7)
+    FanGui::Curve.column_of(100.5).should eq(8)
   end
 
   it "moves levels one step at a time within Auto..100%" do

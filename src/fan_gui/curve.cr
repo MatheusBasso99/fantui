@@ -11,9 +11,6 @@ module FanGui
     COLUMNS    = THRESHOLDS.size + 1
     LEVELS     = [nil, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100] of Int32?
     DEFAULT    = [nil, nil, nil, 20, 40, 60, 80, 100, 100] of Int32?
-    # Degrees the temperature must fall below a column's lower bound
-    # before the curve steps down, so the fan does not flap at a boundary.
-    HYSTERESIS = 2.0
 
     getter levels : Array(Int32?)
 
@@ -60,25 +57,9 @@ module FanGui
       @levels = levels.dup
     end
 
-    # The column a temperature falls in. Pass the column currently in use
-    # to apply hysteresis when the temperature is going down.
-    def column_for(temperature : Float64, current : Int32? = nil) : Int32
-      column = Curve.column_of(temperature)
-      return current if current && Curve.held_until(current, temperature)
-      column
-    end
-
-    # The column a temperature falls in, without hysteresis.
+    # The column a temperature falls in: `N°C` covers `(N-10, N]`.
     def self.column_of(temperature : Float64) : Int32
       THRESHOLDS.index { |limit| temperature <= limit } || COLUMNS - 1
-    end
-
-    # While hysteresis keeps `column` although the temperature already fell
-    # below it: the temperature at which the curve steps down. Otherwise nil.
-    def self.held_until(column : Int32, temperature : Float64) : Float64?
-      return unless column > 0 && column_of(temperature) < column
-      release = THRESHOLDS[column - 1] - HYSTERESIS
-      release if temperature > release
     end
 
     # Target RPM for a level: 0% is the fan's minimum, 100% its maximum.

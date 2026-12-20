@@ -4,7 +4,7 @@
 # look of the UI are ported from CurveFan
 # (https://github.com/BeastOrange/CurveFan, MIT).
 module FanGui
-  VERSION = "0.2.0"
+  VERSION = "0.2.1"
 end
 
 require "./fan_gui/privileges"
