@@ -1,0 +1,11 @@
+# Ameba — https://github.com/crystal-ameba/ameba
+# Runs on every commit through .githooks/pre-commit (see `make setup`).
+# All default rules are on; this file only says what to inspect.
+
+Globs:
+  - "src/**/*.cr"
+  - "spec/**/*.cr"
+
+Excluded:
+  - lib
+  - bin

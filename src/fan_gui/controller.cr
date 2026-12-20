@@ -1,0 +1,161 @@
+module FanGui
+  # Applies the curve to the fans once per tick.
+  #
+  # Mirrors CurveFan's `CurveApplicator`: the temperature the curve sees and
+  # the RPM written are both rate limited, and every path that stops the
+  # curve hands the fans back to macOS.
+  class Controller
+    MAX_RPM_CHANGE_PER_SECOND         = 600.0
+    MAX_TEMPERATURE_CHANGE_PER_SECOND =   3.0
+    # Above this (°C) fangui always hands the fans back to macOS.
+    THERMAL_GUARD = 105.0
+
+    enum State
+      Monitor   # cannot write to the SMC (not root): only shows what it would do
+      Auto      # the curve says Auto: macOS controls the fans
+      Curve     # fangui drives the fans
+      Guard     # thermal guard tripped: macOS controls the fans
+      NoSensors # no temperature: macOS controls the fans
+      NoFans    # fanless Mac (e.g. MacBook Air)
+      Error     # SMC error: macOS controls the fans
+    end
+
+    getter fans = [] of Fan
+    getter temperatures = Temperatures.new(nil, nil, nil, nil)
+    getter effective_temperature : Float64?
+    getter active_column : Int32?
+    getter state = State::Monitor
+    getter error : String?
+    getter targets = {} of Int32 => Float64
+    getter? can_write : Bool
+
+    @controlled = Set(Int32).new
+    @stopped = false
+    @last_tick : Time::Instant?
+    @wake = Channel(Nil).new(1)
+
+    def initialize(@hardware : Hardware, @curve : Curve, @can_write : Bool)
+    end
+
+    # The level in effect for the active column (`nil` = Auto).
+    def level : Int32?
+      @active_column.try { |column| @curve[column] }
+    end
+
+    def controlling? : Bool
+      @state.curve?
+    end
+
+    # Runs `tick` every second (or sooner after `poke`) until `shutdown`.
+    def run(&on_tick : ->) : Nil
+      until @stopped
+        tick
+        on_tick.call
+        select
+        when @wake.receive
+        when timeout(1.second)
+        end
+      end
+    end
+
+    # Asks the loop in `run` to apply the curve now (e.g. after an edit).
+    def poke : Nil
+      select
+      when @wake.send(nil)
+      else
+      end
+    end
+
+    # One control step; `interval` is the time since the last one, in seconds.
+    def tick(interval : Float64 = elapsed) : Nil
+      return if @stopped
+      @fans = @hardware.fans
+      @temperatures = @hardware.temperatures
+      @error = nil
+
+      unless raw = @temperatures.control
+        @effective_temperature = @active_column = nil
+        return hand_back(State::NoSensors)
+      end
+
+      effective = Controller.rate_limited(@effective_temperature || raw, raw,
+        MAX_TEMPERATURE_CHANGE_PER_SECOND * interval)
+      @effective_temperature = effective
+      @active_column = column = @curve.column_for(effective, @active_column)
+
+      if @fans.empty?
+        hand_back(State::NoFans)
+      elsif !can_write?
+        @state = State::Monitor
+      elsif raw >= THERMAL_GUARD
+        hand_back(State::Guard)
+      elsif level = @curve[column]
+        drive(level, interval)
+        @state = State::Curve unless @stopped
+        @fans = @hardware.fans # show the mode/target just written
+      else
+        hand_back(State::Auto)
+      end
+    rescue ex : SMC::PermissionDenied
+      @can_write = false
+      @error = ex.message
+      @state = State::Monitor
+    rescue ex : SMC::Error
+      @error = ex.message
+      hand_back(State::Error)
+    end
+
+    # Stops the loop and gives every fan fangui touched back to macOS.
+    # Safe to call more than once.
+    def shutdown : Nil
+      @stopped = true
+      release_all
+      poke
+    end
+
+    def self.rate_limited(current : Float64, target : Float64, max_change : Float64) : Float64
+      delta = target - current
+      return target if delta.abs <= max_change
+      current + (delta > 0 ? max_change : -max_change)
+    end
+
+    private def drive(level : Int32, interval : Float64) : Nil
+      @fans.each do |fan|
+        return if @stopped
+        # Also re-takes the fan after sleep, when the SMC resets it to auto.
+        unless fan.mode.manual? && @controlled.includes?(fan.index)
+          @controlled << fan.index
+          @hardware.unlock(fan.index)
+        end
+        return if @stopped # unlock may have waited for the SMC
+
+        goal = Curve.rpm_for(level, fan.min, fan.max)
+        current = @targets[fan.index]? || fan.actual.clamp(fan.min, fan.max)
+        step = Controller.rate_limited(current, goal, MAX_RPM_CHANGE_PER_SECOND * interval)
+        @targets[fan.index] = @hardware.set_target(fan.index, step)
+      end
+    end
+
+    private def hand_back(state : State) : Nil
+      release_all
+      @state = state
+    end
+
+    private def release_all : Nil
+      @controlled.each do |index|
+        @hardware.restore(index)
+      rescue ex : SMC::Error
+        @error = "could not restore fan #{index}: #{ex.message}"
+      end
+      @controlled.clear
+      @targets.clear
+    end
+
+    private def elapsed : Float64
+      now = Time.instant
+      seconds = @last_tick.try { |last| (now - last).total_seconds } || 1.0
+      @last_tick = now
+      seconds.clamp(0.1, 2.0)
+    end
+  end
+end
