@@ -1,5 +1,46 @@
 # fangui
 
+## Installation
+
+Requirements: an Apple Silicon Mac (M1–M5).
+
+**Homebrew** (from the project's tap):
+
+```sh
+brew install MatheusBasso99/fangui/fangui
+sudo fangui install      # once: installs the background daemon
+```
+
+The first command adds the tap by itself; once it is added, `brew install
+fangui` and `brew upgrade fangui` work by name. Homebrew builds fangui from
+source, so the first install also fetches Crystal and LLVM as build
+dependencies.
+
+**From source** (needs [Crystal](https://crystal-lang.org) ≥ 1.22.3 —
+`brew install crystal`):
+
+```sh
+make install             # builds and installs ~/.local/bin/fangui
+sudo ~/.local/bin/fangui install
+```
+
+`sudo fangui install` is the **only** command that needs `sudo`. It copies the
+binary to `/Library/PrivilegedHelperTools/fangui` and registers a LaunchDaemon
+(`/Library/LaunchDaemons/fangui.daemon.plist`) that applies the curve all the
+time, including after a reboot. On the first install it starts from the curve
+you have already edited. After updating fangui (`brew upgrade`, or `git pull` +
+`make install`), run `sudo fangui install` again; the editor warns you when the
+daemon is a different version.
+
+To remove it:
+
+```sh
+sudo fangui uninstall    # removes the daemon and hands the fans back to macOS
+brew uninstall fangui    # or: make uninstall
+```
+
+## How it works
+
 A predefined fan curve for Apple Silicon Macs (M1–M5), right in the terminal,
 in the style of `mactop`. The SMC logic and the look come from
 [CurveFan](https://github.com/BeastOrange/CurveFan), ported to Crystal.
@@ -38,8 +79,6 @@ Auto ┤━━━━━━━━○━━━━━━━━━○━━━━━
  ←/→ temperature   ↑/↓ power   / command   q quit
 ```
 
-## How it works
-
 - **X axis — temperature:** `<30°C`, `40°C`, `50°C`, … `100°C`, `100°C<`. The
   `N°C` column covers temperatures from `N-10` to `N` (e.g. `40°C` = 30–40°C).
   The axis is a ruler: each label's tick sits at its own temperature, the
@@ -58,40 +97,6 @@ Auto ┤━━━━━━━━○━━━━━━━━━○━━━━━
 
 Sensors are found by reading every SMC key (`Tp*`/`Te*` = CPU, `Tg*` = GPU,
 `Tm*` = memory), so it works from M1 to M5 without a per-chip table.
-
-## Installation
-
-Requirements: an Apple Silicon Mac (M1–M5).
-
-**Homebrew** (from the project's tap):
-
-```sh
-brew install OWNER/fangui/fangui
-sudo fangui install      # once: installs the background daemon
-```
-
-**From source** (needs [Crystal](https://crystal-lang.org) ≥ 1.22.3 —
-`brew install crystal`):
-
-```sh
-make install             # builds and installs ~/.local/bin/fangui
-sudo ~/.local/bin/fangui install
-```
-
-`sudo fangui install` is the **only** command that needs `sudo`. It copies the
-binary to `/Library/PrivilegedHelperTools/fangui` and registers a LaunchDaemon
-(`/Library/LaunchDaemons/fangui.daemon.plist`) that applies the curve all the
-time, including after a reboot. On the first install it starts from the curve
-you have already edited. After updating fangui (`brew upgrade`, or `git pull` +
-`make install`), run `sudo fangui install` again; the editor warns you when the
-daemon is a different version.
-
-To remove it:
-
-```sh
-sudo fangui uninstall    # removes the daemon and hands the fans back to macOS
-brew uninstall fangui    # or: make uninstall
-```
 
 ## Usage
 
@@ -212,9 +217,9 @@ bench/                    daemon memory benchmark
 packaging/homebrew/       Homebrew formula (for the tap)
 ```
 
-To publish on Homebrew, follow the instructions at the top of
-`packaging/homebrew/fangui.rb` (a `homebrew-fangui` repository, plus the
-release's `url` and `sha256`).
+Releases: `packaging/homebrew/fangui.rb` is the template of the formula
+published in the [`homebrew-fangui`](https://github.com/MatheusBasso99/homebrew-fangui)
+tap; the steps for a new version are at the top of that file.
 
 ## Credits
 

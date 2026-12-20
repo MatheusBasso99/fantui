@@ -1,19 +1,23 @@
-# Homebrew formula for fangui, for a tap of your own:
+# Homebrew formula for fangui. The published copy lives in the tap
+# repository MatheusBasso99/homebrew-fangui, as Formula/fangui.rb; this file
+# is its template. For each release:
 #
-#   1. Create the GitHub repository OWNER/homebrew-fangui and put this file
-#      in it as Formula/fangui.rb.
-#   2. Tag a release of fangui (v0.2.1), then fill in `url` and `sha256`:
-#        curl -sL https://github.com/OWNER/fangui/archive/refs/tags/v0.2.1.tar.gz | shasum -a 256
-#   3. Users install it with:
-#        brew install OWNER/fangui/fangui
-#        sudo fangui install
+#   1. Set the version in shard.yml and src/fangui.cr, commit, tag, push:
+#        git tag v0.2.1 && git push origin main v0.2.1
+#   2. Point `url` at the new tag and fill in `sha256` with:
+#        curl -sL https://github.com/MatheusBasso99/fangui/archive/refs/tags/v0.2.1.tar.gz | shasum -a 256
+#   3. Copy the result to the tap as Formula/fangui.rb and push it.
+#
+# Users install it with:
+#   brew install MatheusBasso99/fangui/fangui
+#   sudo fangui install
 class Fangui < Formula
   desc "Fan curve controller for Apple Silicon Macs, in the terminal"
-  homepage "https://github.com/OWNER/fangui"
-  url "https://github.com/OWNER/fangui/archive/refs/tags/v0.2.1.tar.gz"
+  homepage "https://github.com/MatheusBasso99/fangui"
+  url "https://github.com/MatheusBasso99/fangui/archive/refs/tags/v0.2.1.tar.gz"
   sha256 "0000000000000000000000000000000000000000000000000000000000000000"
   license "MIT"
-  head "https://github.com/OWNER/fangui.git", branch: "main"
+  head "https://github.com/MatheusBasso99/fangui.git", branch: "main"
 
   # libgc and pcre2 are linked statically (see the Makefile): the daemon runs
   # as root and must not load libraries from Homebrew's prefix at runtime.
@@ -44,8 +48,10 @@ class Fangui < Formula
 
   test do
     assert_match version.to_s, shell_output("#{bin}/fangui --version")
-    # Nothing from Homebrew may be loaded by the root daemon.
-    refute_match HOMEBREW_PREFIX.to_s, shell_output("otool -L #{bin}/fangui")
+    # The root daemon may load only libraries that ship with macOS, the same
+    # check `fangui install` makes. otool's first line is the binary itself.
+    libraries = shell_output("otool -L #{bin}/fangui").lines.drop(1).map { |line| line.strip.split(" (").first }
+    assert libraries.all? { |lib| lib.start_with?("/usr/lib/", "/System/") }, libraries.join("\n")
     assert_match "needs root", shell_output("#{bin}/fangui install 2>&1", 1)
   end
 end
