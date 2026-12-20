@@ -73,4 +73,14 @@ describe Fantui::UI::LocalSession do
     session.finish
     backend.value("F0Md").should eq(0.0)
   end
+
+  it "hands curve edits to the controller" do
+    _, hardware = SpecHelpers.hardware(55.0)
+    controller = Fantui::Controller.new(hardware, Fantui::Curve.new, true)
+    session = Fantui::UI::LocalSession.new(controller, hardware)
+    curve = [nil, nil, nil, 70, 70, 70, 70, 70, 70] of Int32?
+    session.curve_changed(curve).should be_nil
+    controller.status.curve.should eq(curve)
+    session.finish
+  end
 end

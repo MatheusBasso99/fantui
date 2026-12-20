@@ -98,8 +98,9 @@ module Fantui
         @controller.run { on_update.call }
       end
 
+      # The controller keeps its own Curve: hand it the edited levels.
       def curve_changed(levels : Array(Int32?)) : String?
-        @controller.poke
+        @controller.replace_curve(levels)
         nil
       end
 
