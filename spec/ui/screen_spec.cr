@@ -3,26 +3,26 @@ require "../spec_helper"
 private def render(width : Int32, height : Int32, temperature = 57.0, vim = false, demo = false,
                    daemon = false, active = true)
   _, hardware = SpecHelpers.hardware(temperature: temperature)
-  curve = FanGui::Curve.new
-  controller = FanGui::Controller.new(hardware, curve, true)
+  curve = Fangui::Curve.new
+  controller = Fangui::Controller.new(hardware, curve, true)
   controller.deactivate unless active
   controller.tick
-  state = FanGui::UI::ScreenState.new(chip: "Apple M4", demo: demo, vim_mode: vim, curve: curve,
+  state = Fangui::UI::ScreenState.new(chip: "Apple M4", demo: demo, vim_mode: vim, curve: curve,
     selected: 3, status: controller.status, daemon: daemon, command: nil, notice: nil, help: false)
-  canvas = FanGui::TUI::Canvas.new(width, height)
-  FanGui::UI::Screen.new(canvas, state).draw
+  canvas = Fangui::TUI::Canvas.new(width, height)
+  Fangui::UI::Screen.new(canvas, state).draw
   canvas.to_lines
 end
 
-private def chart(levels = FanGui::Curve::DEFAULT, &)
-  canvas = FanGui::TUI::Canvas.new(110, 30)
-  view = FanGui::UI::ChartView.new(canvas, 0, 0, 110, 30)
-  view.draw(FanGui::UI::ChartView::Frame.new(curve: FanGui::Curve.new(levels), selected: 0,
+private def chart(levels = Fangui::Curve::DEFAULT, &)
+  canvas = Fangui::TUI::Canvas.new(110, 30)
+  view = Fangui::UI::ChartView.new(canvas, 0, 0, 110, 30)
+  view.draw(Fangui::UI::ChartView::Frame.new(curve: Fangui::Curve.new(levels), selected: 0,
     active_column: nil, temperature: nil))
   yield view, canvas
 end
 
-describe FanGui::UI::ChartView do
+describe Fangui::UI::ChartView do
   it "is a ruler: a temperature sits on the tick of its own label" do
     chart do |view|
       view.temperature_x(30.0).should eq(view.tick_x(0)) # <30°C
@@ -48,7 +48,7 @@ describe FanGui::UI::ChartView do
   end
 end
 
-describe FanGui::UI::Screen do
+describe Fangui::UI::Screen do
   it "draws every axis label of the full scale" do
     text = render(110, 34).join('\n')
     %w[Auto 10% 20% 30% 40% 50% 60% 70% 80% 90% 100%].each { |label| text.should contain("#{label} ┤") }
@@ -72,7 +72,7 @@ describe FanGui::UI::Screen do
   end
 
   it "fits the smallest supported terminal" do
-    lines = render(FanGui::UI::Screen::MIN_WIDTH, FanGui::UI::Screen::MIN_HEIGHT)
+    lines = render(Fangui::UI::Screen::MIN_WIDTH, Fangui::UI::Screen::MIN_HEIGHT)
     lines.join('\n').should contain("100°C<")
     lines.join('\n').should_not contain("needs a")
   end
@@ -83,18 +83,18 @@ describe FanGui::UI::Screen do
 
   it "counts down to the lower level while the step-down delay runs" do
     _, hardware = SpecHelpers.hardware(temperature: 39.2)
-    curve = FanGui::Curve.new([nil, nil, 10, 30, 100, 100, 100, 100, 100] of Int32?)
-    controller = FanGui::Controller.new(hardware, curve, true)
+    curve = Fangui::Curve.new([nil, nil, 10, 30, 100, 100, 100, 100, 100] of Int32?)
+    controller = Fangui::Controller.new(hardware, curve, true)
     controller.tick
     status = controller.status
     status.active_column = 2 # came down from above 40°C
     status.level = 10
     status.step_down_column = 1
     status.step_down_in = 2.4
-    state = FanGui::UI::ScreenState.new(chip: "Apple M4", demo: false, vim_mode: false, curve: curve,
+    state = Fangui::UI::ScreenState.new(chip: "Apple M4", demo: false, vim_mode: false, curve: curve,
       selected: 2, status: status, daemon: true, command: nil, notice: nil, help: false)
-    canvas = FanGui::TUI::Canvas.new(110, 34)
-    FanGui::UI::Screen.new(canvas, state).draw
+    canvas = Fangui::TUI::Canvas.new(110, 34)
+    Fangui::UI::Screen.new(canvas, state).draw
     canvas.to_lines.join('\n').should contain("Now     50°C → 10%  Auto in 3s")
   end
 

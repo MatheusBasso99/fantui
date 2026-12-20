@@ -4,7 +4,7 @@ lib LibGC
   fun set_free_space_divisor = GC_set_free_space_divisor(value : LibC::ULong)
 end
 
-module FanGui
+module Fangui
   module Daemon
     # `fangui daemon`: run by launchd as root. Applies the curve every second,
     # answers the editor and `fangui start|stop|status` on a Unix socket, and

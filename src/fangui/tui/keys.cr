@@ -1,4 +1,4 @@
-module FanGui
+module Fangui
   module TUI
     enum KeyCode
       Char

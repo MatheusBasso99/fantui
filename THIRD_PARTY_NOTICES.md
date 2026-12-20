@@ -1,7 +1,7 @@
 # Third-party notices
 
 fangui ports parts of **CurveFan** (https://github.com/BeastOrange/CurveFan) to Crystal:
-the AppleSMC IOKit access (`src/fan_gui/smc/`), the SMC data decoding, the fan
+the AppleSMC IOKit access (`src/fangui/smc/`), the SMC data decoding, the fan
 unlock/restore sequence, the rate limiting of the fan curve and the look of the UI.
 
 ```

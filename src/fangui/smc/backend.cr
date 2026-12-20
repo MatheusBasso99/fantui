@@ -1,4 +1,4 @@
-module FanGui
+module Fangui
   module SMC
     class Error < Exception; end
 

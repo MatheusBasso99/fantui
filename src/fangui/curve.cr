@@ -1,4 +1,4 @@
-module FanGui
+module Fangui
   # The predefined, step-shaped fan curve.
   #
   # The X axis is a fixed list of temperature columns ("<30°C", "40°C" ...

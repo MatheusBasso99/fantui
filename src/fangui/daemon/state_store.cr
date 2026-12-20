@@ -1,6 +1,6 @@
 require "json"
 
-module FanGui
+module Fangui
   module Daemon
     # What the daemon keeps across restarts and reboots: whether the curve
     # is on (`fangui stop` turns it off) and the curve itself.

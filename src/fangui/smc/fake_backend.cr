@@ -1,4 +1,4 @@
-module FanGui
+module Fangui
   module SMC
     # A simulated SMC, in the spirit of CurveFan's `FakeSMC`.
     # Used by `fangui --demo` (no hardware access at all) and by the specs.

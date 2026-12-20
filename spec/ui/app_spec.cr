@@ -1,24 +1,24 @@
 require "../spec_helper"
 
-alias KC = FanGui::TUI::KeyCode
+alias KC = Fangui::TUI::KeyCode
 
 private def with_app(temperature = 45.0, &)
   SpecHelpers.with_config_path do |path|
-    config = FanGui::Config.load(path)
-    curve = FanGui::Curve.new(config.curve)
+    config = Fangui::Config.load(path)
+    curve = Fangui::Curve.new(config.curve)
     _, hardware = SpecHelpers.hardware(temperature: temperature)
-    controller = FanGui::Controller.new(hardware, curve, true)
+    controller = Fangui::Controller.new(hardware, curve, true)
     controller.tick
-    session = FanGui::UI::LocalSession.new(controller, hardware)
-    yield FanGui::UI::App.new(config, curve, session, "Apple M4"), path
+    session = Fangui::UI::LocalSession.new(controller, hardware)
+    yield Fangui::UI::App.new(config, curve, session, "Apple M4"), path
   end
 end
 
 private def type(app, text : String)
-  FanGui::TUI::Keys.parse(text).each { |key| app.handle(key) }
+  Fangui::TUI::Keys.parse(text).each { |key| app.handle(key) }
 end
 
-describe FanGui::UI::App do
+describe Fangui::UI::App do
   it "starts on the column of the current temperature" do
     with_app(temperature: 45.0) { |app| app.selected.should eq(2) }
   end
@@ -32,7 +32,7 @@ describe FanGui::UI::App do
       app.curve[1].should eq(20)
       app.handle(SpecHelpers.key(KC::Down))
       app.curve[1].should eq(10)
-      FanGui::Config.load(path).curve[1].should eq(10) # saved right away
+      Fangui::Config.load(path).curve[1].should eq(10) # saved right away
     end
   end
 
@@ -41,9 +41,9 @@ describe FanGui::UI::App do
       12.times { app.handle(SpecHelpers.key(KC::Left)) }
       app.selected.should eq(0)
       12.times { app.handle(SpecHelpers.key(KC::Right)) }
-      app.selected.should eq(FanGui::Curve::COLUMNS - 1)
+      app.selected.should eq(Fangui::Curve::COLUMNS - 1)
       15.times { app.handle(SpecHelpers.key(KC::Up)) }
-      app.curve[FanGui::Curve::COLUMNS - 1].should eq(100)
+      app.curve[Fangui::Curve::COLUMNS - 1].should eq(100)
     end
   end
 
@@ -61,12 +61,12 @@ describe FanGui::UI::App do
       type(app, "/vim\r")
       app.vim_mode?.should be_true
       app.notice.try(&.text).should eq("vim mode (activated)")
-      FanGui::Config.load(path).vim_mode?.should be_true
+      Fangui::Config.load(path).vim_mode?.should be_true
 
       type(app, "/vim\r")
       app.vim_mode?.should be_false
       app.notice.try(&.text).should eq("vim mode (deactivated)")
-      FanGui::Config.load(path).vim_mode?.should be_false
+      Fangui::Config.load(path).vim_mode?.should be_false
     end
   end
 
@@ -83,7 +83,7 @@ describe FanGui::UI::App do
       type(app, "j")
       app.curve[start].should eq(10)
       type(app, "$")
-      app.selected.should eq(FanGui::Curve::COLUMNS - 1)
+      app.selected.should eq(Fangui::Curve::COLUMNS - 1)
       type(app, "0")
       app.selected.should eq(0)
     end
@@ -121,7 +121,7 @@ describe FanGui::UI::App do
     with_app do |app|
       app.handle(SpecHelpers.key(KC::Up))
       type(app, "/reset\r")
-      app.curve.levels.should eq(FanGui::Curve::DEFAULT)
+      app.curve.levels.should eq(Fangui::Curve::DEFAULT)
       type(app, "/help\r")
       app.help?.should be_true
       type(app, "x")

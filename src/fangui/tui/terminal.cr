@@ -1,4 +1,4 @@
-module FanGui
+module Fangui
   module TUI
     lib LibTerm
       TIOCGWINSZ = 0x40087468_u64

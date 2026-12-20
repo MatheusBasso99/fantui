@@ -1,7 +1,7 @@
 require "json"
 require "system/user"
 
-module FanGui
+module Fangui
   # Settings kept between runs in `~/.config/fangui/config.json`:
   # vim mode and the fan curve (`null` = Auto, otherwise percent).
   class Config

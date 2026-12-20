@@ -1,6 +1,6 @@
 require "file_utils"
 
-module FanGui
+module Fangui
   module Daemon
     # `sudo fangui install` / `sudo fangui uninstall`: the same for a Homebrew
     # install and a build from source.

@@ -1,4 +1,4 @@
-module FanGui
+module Fangui
   module UI
     # The interactive loop: terminal in, frames out, session in the background.
     class Runner

@@ -1,6 +1,6 @@
 require "json"
 
-module FanGui
+module Fangui
   lib LibSysctl
     fun sysctlbyname(name : LibC::Char*, oldp : Void*, oldlenp : LibC::SizeT*,
                      newp : Void*, newlen : LibC::SizeT) : LibC::Int

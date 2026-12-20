@@ -1,6 +1,6 @@
 require "./lib_iokit"
 
-module FanGui
+module Fangui
   module SMC
     # Direct connection to the `AppleSMC` IOKit service.
     # Reading works as a normal user; writing (fan control) needs root.

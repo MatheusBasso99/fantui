@@ -19,7 +19,7 @@ build: bin/fangui
 bin/fangui: $(SOURCES)
 	@mkdir -p bin $(STATIC_DIR)
 	ln -sf $(LIBGC_A) $(LIBPCRE2_A) $(STATIC_DIR)/
-	crystal build src/fangui.cr -o bin/fangui $(CRYSTAL_FLAGS) --link-flags "-L$(abspath $(STATIC_DIR))"
+	crystal build src/main.cr -o bin/fangui $(CRYSTAL_FLAGS) --link-flags "-L$(abspath $(STATIC_DIR))"
 
 # Dev dependencies, the ameba binary and the pre-commit hook.
 setup:

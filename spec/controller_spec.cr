@@ -1,17 +1,17 @@
 require "./spec_helper"
 
-private def controller(temperature : Float64?, levels = FanGui::Curve::DEFAULT, can_write = true,
+private def controller(temperature : Float64?, levels = Fangui::Curve::DEFAULT, can_write = true,
                        fans = 1, ftst = false, allow_writes = true)
   backend, hardware = SpecHelpers.hardware(temperature, fans: fans, ftst: ftst, allow_writes: allow_writes)
-  curve = FanGui::Curve.new(levels)
-  {backend, FanGui::Controller.new(hardware, curve, can_write)}
+  curve = Fangui::Curve.new(levels)
+  {backend, Fangui::Controller.new(hardware, curve, can_write)}
 end
 
-describe FanGui::Controller do
+describe Fangui::Controller do
   it "leaves the fan to macOS when the column is Auto" do
     backend, controller = controller(45.0) # 50°C column: Auto by default
     controller.tick
-    controller.state.should eq(FanGui::Controller::State::Auto)
+    controller.state.should eq(Fangui::Controller::State::Auto)
     controller.active_column.should eq(2)
     controller.level.should be_nil
     backend.writes.should be_empty
@@ -21,7 +21,7 @@ describe FanGui::Controller do
     levels = [nil, nil, nil, 30, 30, 30, 30, 30, 30] of Int32?
     backend, controller = controller(55.0, levels)
     controller.tick
-    controller.state.should eq(FanGui::Controller::State::Curve)
+    controller.state.should eq(Fangui::Controller::State::Curve)
     controller.level.should eq(30)
     backend.value("F0Md").should eq(1.0)
     # rate limited: at most 600 RPM/s away from where the fan was (1000 RPM)
@@ -43,9 +43,9 @@ describe FanGui::Controller do
     controller.tick(1.0)
     backend.temperature = 30.0
     controller.tick(1.0)
-    controller.state.should eq(FanGui::Controller::State::Curve) # smoothing: 3°C/s at most
+    controller.state.should eq(Fangui::Controller::State::Curve) # smoothing: 3°C/s at most
     5.times { controller.tick(2.0) }
-    controller.state.should eq(FanGui::Controller::State::Auto)
+    controller.state.should eq(Fangui::Controller::State::Auto)
     backend.value("F0Md").should eq(0.0)
     controller.targets.should be_empty
   end
@@ -65,7 +65,7 @@ describe FanGui::Controller do
   it "only monitors without root" do
     backend, controller = controller(95.0, can_write: false)
     controller.tick
-    controller.state.should eq(FanGui::Controller::State::Monitor)
+    controller.state.should eq(Fangui::Controller::State::Monitor)
     controller.level.should eq(100)
     backend.writes.should be_empty
   end
@@ -73,29 +73,29 @@ describe FanGui::Controller do
   it "switches to monitor if the SMC refuses writes" do
     _, controller = controller(95.0, allow_writes: false)
     controller.tick
-    controller.state.should eq(FanGui::Controller::State::Monitor)
+    controller.state.should eq(Fangui::Controller::State::Monitor)
     controller.can_write?.should be_false
     controller.error.to_s.should contain("sudo")
   end
 
   it "hands back to macOS above the thermal guard" do
-    backend, controller = controller(110.0, [100] * FanGui::Curve::COLUMNS)
+    backend, controller = controller(110.0, [100] * Fangui::Curve::COLUMNS)
     controller.tick
-    controller.state.should eq(FanGui::Controller::State::Guard)
+    controller.state.should eq(Fangui::Controller::State::Guard)
     backend.writes.should be_empty
   end
 
   it "hands back to macOS without temperatures" do
-    backend, controller = controller(200.0, [100] * FanGui::Curve::COLUMNS)
+    backend, controller = controller(200.0, [100] * Fangui::Curve::COLUMNS)
     controller.tick
-    controller.state.should eq(FanGui::Controller::State::NoSensors)
+    controller.state.should eq(Fangui::Controller::State::NoSensors)
     backend.writes.should be_empty
   end
 
   it "does nothing on a fanless Mac" do
     backend, controller = controller(80.0, fans: 0)
     controller.tick
-    controller.state.should eq(FanGui::Controller::State::NoFans)
+    controller.state.should eq(Fangui::Controller::State::NoFans)
     backend.writes.should be_empty
   end
 
@@ -108,9 +108,9 @@ describe FanGui::Controller do
   end
 
   it "rate limits changes" do
-    FanGui::Controller.rate_limited(1000.0, 3000.0, 600.0).should eq(1600.0)
-    FanGui::Controller.rate_limited(3000.0, 1000.0, 600.0).should eq(2400.0)
-    FanGui::Controller.rate_limited(1000.0, 1200.0, 600.0).should eq(1200.0)
+    Fangui::Controller.rate_limited(1000.0, 3000.0, 600.0).should eq(1600.0)
+    Fangui::Controller.rate_limited(3000.0, 1000.0, 600.0).should eq(2400.0)
+    Fangui::Controller.rate_limited(1000.0, 1200.0, 600.0).should eq(1200.0)
   end
 
   describe "following the temperature down" do
@@ -121,7 +121,7 @@ describe FanGui::Controller do
       backend, controller = controller(45.0, levels)
       controller.tick(1.0)
       controller.active_column.should eq(2)
-      controller.state.should eq(FanGui::Controller::State::Curve)
+      controller.state.should eq(Fangui::Controller::State::Curve)
 
       backend.temperature = 35.0
       controller.tick(1.0) # smoothed to ~42°C: still the 50°C column
@@ -129,14 +129,14 @@ describe FanGui::Controller do
       controller.tick(1.0) # ~39°C: below 40°C, the delay starts
       controller.active_column.should eq(2)
       controller.step_down_column.should eq(1)
-      controller.step_down_in.should eq(FanGui::Controller::STEP_DOWN_DELAY)
+      controller.step_down_in.should eq(Fangui::Controller::STEP_DOWN_DELAY)
 
       4.times { controller.tick(1.0) }
       controller.active_column.should eq(2)
       controller.step_down_in.should eq(1.0)
       controller.tick(1.0)
       controller.active_column.should eq(1)
-      controller.state.should eq(FanGui::Controller::State::Auto)
+      controller.state.should eq(Fangui::Controller::State::Auto)
       backend.value("F0Md").should eq(0.0) # back to macOS
       controller.step_down_column.should be_nil
       controller.step_down_in.should be_nil
@@ -145,12 +145,12 @@ describe FanGui::Controller do
     it "steps up at once" do
       backend, controller = controller(35.0, levels)
       controller.tick(1.0)
-      controller.state.should eq(FanGui::Controller::State::Auto)
+      controller.state.should eq(Fangui::Controller::State::Auto)
       backend.temperature = 45.0
       controller.tick(1.0) # ~38°C
       controller.tick(1.0) # ~41°C: the 50°C column right away
       controller.active_column.should eq(2)
-      controller.state.should eq(FanGui::Controller::State::Curve)
+      controller.state.should eq(Fangui::Controller::State::Curve)
     end
 
     it "ignores a dip shorter than the delay" do
@@ -176,16 +176,16 @@ describe FanGui::Controller do
 
       controller.deactivate
       controller.active?.should be_false
-      controller.state.should eq(FanGui::Controller::State::Stopped)
+      controller.state.should eq(Fangui::Controller::State::Stopped)
       backend.value("F0Md").should eq(0.0)
       controller.tick
-      controller.state.should eq(FanGui::Controller::State::Stopped)
+      controller.state.should eq(Fangui::Controller::State::Stopped)
       backend.value("F0Md").should eq(0.0)
       controller.status.curve.should eq(levels)
 
       controller.activate
       controller.tick
-      controller.state.should eq(FanGui::Controller::State::Curve)
+      controller.state.should eq(Fangui::Controller::State::Curve)
       backend.value("F0Md").should eq(1.0)
     end
 
@@ -195,7 +195,7 @@ describe FanGui::Controller do
       controller.level.should eq(20)
       controller.replace_curve([nil, nil, nil, nil, nil, nil, nil, nil, nil] of Int32?)
       controller.tick
-      controller.state.should eq(FanGui::Controller::State::Auto)
+      controller.state.should eq(Fangui::Controller::State::Auto)
       backend.value("F0Md").should eq(0.0)
     end
   end
@@ -203,11 +203,11 @@ describe FanGui::Controller do
   it "round-trips its status through JSON (what the daemon sends)" do
     _, controller = controller(55.0)
     controller.tick
-    status = FanGui::Status.from_json(controller.status.to_json)
+    status = Fangui::Status.from_json(controller.status.to_json)
     status.state.should eq(controller.state)
     status.active_column.should eq(controller.active_column)
     status.level.should eq(20)
-    status.curve.should eq(FanGui::Curve::DEFAULT)
+    status.curve.should eq(Fangui::Curve::DEFAULT)
     status.fans.first.max.should eq(4900.0)
     status.temperatures.control.should eq(controller.temperatures.control)
     status.targets.should eq(controller.targets)

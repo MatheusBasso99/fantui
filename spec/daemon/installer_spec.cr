@@ -1,8 +1,8 @@
 require "../spec_helper"
 
-describe FanGui::Daemon::Installer do
+describe Fangui::Daemon::Installer do
   it "writes a launchd plist that keeps the daemon alive" do
-    plist = FanGui::Daemon::Installer.plist
+    plist = Fangui::Daemon::Installer.plist
     plist.should contain("<string>fangui.daemon</string>")
     plist.should contain("<string>/Library/PrivilegedHelperTools/fangui</string>")
     plist.should contain("<string>daemon</string>")
@@ -12,7 +12,7 @@ describe FanGui::Daemon::Installer do
 
   it "produces a plist that plutil accepts" do
     path = File.tempname("fangui", ".plist")
-    File.write(path, FanGui::Daemon::Installer.plist)
+    File.write(path, Fangui::Daemon::Installer.plist)
     Process.run("plutil", ["-lint", "-s", path]).success?.should be_true
   ensure
     File.delete?(path) if path
@@ -25,6 +25,6 @@ describe FanGui::Daemon::Installer do
       \t/opt/homebrew/opt/bdw-gc/lib/libgc.1.dylib (compatibility version 1.0.0)
       \t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0)
       OTOOL
-    FanGui::Daemon::Installer.foreign_libraries(otool).should eq(["/opt/homebrew/opt/bdw-gc/lib/libgc.1.dylib"])
+    Fangui::Daemon::Installer.foreign_libraries(otool).should eq(["/opt/homebrew/opt/bdw-gc/lib/libgc.1.dylib"])
   end
 end

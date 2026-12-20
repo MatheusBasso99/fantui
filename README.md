@@ -198,17 +198,18 @@ blocked if either fails.
 Layout:
 
 ```
-src/fangui.cr               entry point of the `fangui` command
-src/fan_gui/smc/            AppleSMC access over IOKit + simulator (--demo/specs)
-src/fan_gui/hardware.cr     fans, sensors, manual-mode unlock/restore
-src/fan_gui/curve.cr        step curve (temperature columns × levels)
-src/fan_gui/controller.cr   applies the curve every second, hands back to macOS
-src/fan_gui/daemon/         daemon (socket, state, launchd install/uninstall)
-src/fan_gui/config.cr       ~/.config/fangui/config.json
-src/fan_gui/tui/            raw terminal, keys, canvas, colors
-src/fan_gui/ui/             screen, chart, app (keys/commands), session, loop
-bench/                      daemon memory benchmark
-packaging/homebrew/         Homebrew formula (for the tap)
+src/main.cr               entry point of the `fangui` command
+src/fangui.cr             the Fangui module: version and requires
+src/fangui/smc/           AppleSMC access over IOKit + simulator (--demo/specs)
+src/fangui/hardware.cr    fans, sensors, manual-mode unlock/restore
+src/fangui/curve.cr       step curve (temperature columns × levels)
+src/fangui/controller.cr  applies the curve every second, hands back to macOS
+src/fangui/daemon/        daemon (socket, state, launchd install/uninstall)
+src/fangui/config.cr      ~/.config/fangui/config.json
+src/fangui/tui/           raw terminal, keys, canvas, colors
+src/fangui/ui/            screen, chart, app (keys/commands), session, loop
+bench/                    daemon memory benchmark
+packaging/homebrew/       Homebrew formula (for the tap)
 ```
 
 To publish on Homebrew, follow the instructions at the top of

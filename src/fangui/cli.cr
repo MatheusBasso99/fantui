@@ -1,6 +1,6 @@
 require "option_parser"
 
-module FanGui
+module Fangui
   # `fangui [command] [--demo]`
   module CLI
     extend self

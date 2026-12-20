@@ -1,4 +1,4 @@
-module FanGui
+module Fangui
   module SMC
     # Pure byte <-> Float64 conversion for SMC data types.
     # Ported from CurveFan's `SMCDecoder`.

@@ -1,4 +1,4 @@
-module FanGui
+module Fangui
   module TUI
     record RGB, r : UInt8, g : UInt8, b : UInt8 do
       def self.hex(value : Int32) : RGB

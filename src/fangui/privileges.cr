@@ -1,4 +1,4 @@
-module FanGui
+module Fangui
   lib LibUser
     fun geteuid : LibC::UidT
     fun getegid : LibC::GidT

@@ -1,4 +1,4 @@
-module FanGui
+module Fangui
   module UI
     # Where the editor gets its numbers from and sends curve edits to:
     # the background daemon, or (without one) a controller of its own.

@@ -1,4 +1,4 @@
-module FanGui
+module Fangui
   module UI
     # Keyboard handling and UI state, kept free of terminal I/O so the
     # specs can drive it key by key.

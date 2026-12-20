@@ -1,4 +1,4 @@
-module FanGui
+module Fangui
   module UI
     # What the screen shows besides the curve itself.
     record Notice, text : String, color : TUI::RGB, expires_at : Time::Instant

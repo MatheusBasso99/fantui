@@ -1,6 +1,6 @@
 require "./spec_helper"
 
-describe FanGui::Hardware do
+describe Fangui::Hardware do
   it "discovers CPU, GPU and memory sensors" do
     _, hardware = SpecHelpers.hardware(temperature: 60.0)
     hardware.cpu_keys.should_not be_empty
@@ -20,7 +20,7 @@ describe FanGui::Hardware do
     fan = hardware.fan(0)
     fan.min.should eq(1000.0)
     fan.max.should eq(4900.0)
-    fan.mode.should eq(FanGui::FanMode::Auto)
+    fan.mode.should eq(Fangui::FanMode::Auto)
   end
 
   it "unlocks with the mode key alone when there is no Ftst (M4 on macOS 27, M5)" do
@@ -47,7 +47,7 @@ describe FanGui::Hardware do
   end
 
   it "recognises Apple Silicon" do
-    FanGui::Hardware.apple_silicon?("Apple M4").should be_true
-    FanGui::Hardware.apple_silicon?("Intel(R) Core(TM) i9").should be_false
+    Fangui::Hardware.apple_silicon?("Apple M4").should be_true
+    Fangui::Hardware.apple_silicon?("Intel(R) Core(TM) i9").should be_false
   end
 end

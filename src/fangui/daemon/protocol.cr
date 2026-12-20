@@ -1,7 +1,7 @@
 require "json"
 require "socket"
 
-module FanGui
+module Fangui
   # The background service: a root LaunchDaemon that owns the SMC and keeps
   # the curve running after the editor closes, until `fangui stop`.
   #

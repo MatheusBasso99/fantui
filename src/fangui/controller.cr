@@ -1,4 +1,4 @@
-module FanGui
+module Fangui
   # Applies the curve to the fans once per tick.
   #
   # Mirrors CurveFan's `CurveApplicator`: the temperature the curve sees and

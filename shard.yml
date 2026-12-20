@@ -1,4 +1,4 @@
-name: fan_gui
+name: fangui
 version: 0.2.1
 
 description: |
@@ -9,7 +9,7 @@ authors:
 
 targets:
   fangui:
-    main: src/fangui.cr
+    main: src/main.cr
   # Linter, built into bin/ameba by `make setup` (used by the pre-commit hook).
   ameba:
     main: lib/ameba/bin/ameba.cr

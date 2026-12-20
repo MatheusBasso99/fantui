@@ -1,4 +1,4 @@
-module FanGui
+module Fangui
   module UI
     # Draws the step-shaped fan curve: fan power (Auto, 10% .. 100%) on the
     # Y axis, temperature on the X axis.

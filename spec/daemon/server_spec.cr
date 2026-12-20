@@ -1,25 +1,25 @@
 require "../spec_helper"
 
-alias State = FanGui::Controller::State
+alias State = Fangui::Controller::State
 
 # A demo daemon on a temp socket and state file, run in a fiber.
 private def with_server(temperature = 55.0, &)
   dir = File.tempname("fangui-daemon")
   Dir.mkdir_p(dir)
   backend, hardware = SpecHelpers.hardware(temperature)
-  store = FanGui::Daemon::StateStore.new(Path.new(dir, "state.json"))
+  store = Fangui::Daemon::StateStore.new(Path.new(dir, "state.json"))
   log = IO::Memory.new
-  server = FanGui::Daemon::Server.new(hardware, store, File.join(dir, "d.sock"), log)
+  server = Fangui::Daemon::Server.new(hardware, store, File.join(dir, "d.sock"), log)
   yield server, backend, store, log
 ensure
   FileUtils.rm_rf(dir) if dir
 end
 
 private def request(server, command, curve = nil)
-  server.handle(FanGui::Daemon::Request.new(command, curve))
+  server.handle(Fangui::Daemon::Request.new(command, curve))
 end
 
-describe FanGui::Daemon::Server do
+describe Fangui::Daemon::Server do
   it "answers status" do
     with_server do |server|
       response = request(server, "status")
@@ -49,7 +49,7 @@ describe FanGui::Daemon::Server do
     with_server do |server, _, store|
       request(server, "stop")
       _, hardware = SpecHelpers.hardware(55.0)
-      again = FanGui::Daemon::Server.new(hardware, store, "unused.sock", IO::Memory.new)
+      again = Fangui::Daemon::Server.new(hardware, store, "unused.sock", IO::Memory.new)
       again.controller.active?.should be_false
     end
   end
@@ -74,11 +74,11 @@ describe FanGui::Daemon::Server do
   end
 
   it "only lets root, itself and the user at the screen in" do
-    FanGui::Daemon::Server.authorized?(0_u32, 0_u32, 501_u32).should be_true
-    FanGui::Daemon::Server.authorized?(501_u32, 0_u32, 501_u32).should be_true
-    FanGui::Daemon::Server.authorized?(502_u32, 0_u32, 501_u32).should be_false
-    FanGui::Daemon::Server.authorized?(502_u32, 0_u32, nil).should be_false
-    FanGui::Daemon::Server.authorized?(nil, 0_u32, 501_u32).should be_false
+    Fangui::Daemon::Server.authorized?(0_u32, 0_u32, 501_u32).should be_true
+    Fangui::Daemon::Server.authorized?(501_u32, 0_u32, 501_u32).should be_true
+    Fangui::Daemon::Server.authorized?(502_u32, 0_u32, 501_u32).should be_false
+    Fangui::Daemon::Server.authorized?(502_u32, 0_u32, nil).should be_false
+    Fangui::Daemon::Server.authorized?(nil, 0_u32, 501_u32).should be_false
   end
 
   it "serves the client over its socket and cleans up on shutdown" do
@@ -89,9 +89,9 @@ describe FanGui::Daemon::Server do
         done.send(nil)
       end
       sleep 50.milliseconds
-      client = FanGui::Daemon::Client.new(server.socket_path)
+      client = Fangui::Daemon::Client.new(server.socket_path)
 
-      client.status.version.should eq(FanGui::VERSION)
+      client.status.version.should eq(Fangui::VERSION)
       client.stop.state.should eq(State::Stopped)
       client.start.active?.should be_true
       client.apply_curve([nil, nil, nil, 40, 40, 40, 40, 40, 40] of Int32?).curve[3].should eq(40)
@@ -100,7 +100,7 @@ describe FanGui::Daemon::Server do
       done.receive
       File.exists?(server.socket_path).should be_false
       backend.value("F0Md").should eq(0.0)
-      expect_raises(FanGui::Daemon::Unreachable) { client.status }
+      expect_raises(Fangui::Daemon::Unreachable) { client.status }
     end
   end
 end

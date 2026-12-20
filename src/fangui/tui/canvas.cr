@@ -1,4 +1,4 @@
-module FanGui
+module Fangui
   module TUI
     # A grid of styled cells, drawn off-screen and then sent to the
     # terminal in one write (no flicker).
