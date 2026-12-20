@@ -15,20 +15,18 @@ module FanGui
 
       getter curve : Curve
       getter config : Config
-      getter controller : Controller
+      getter session : Session
       getter selected : Int32
       getter command : String?
       getter notice : Notice?
       getter? help = false
       getter? quit = false
 
-      def initialize(@config : Config, @curve : Curve, @controller : Controller,
+      def initialize(@config : Config, @curve : Curve, @session : Session,
                      @chip : String, @demo : Bool = false)
-        @selected = 0
-        if column = @controller.active_column
-          @selected = column
-        end
+        @selected = @session.status.active_column || 0
         @config.warning.try { |warning| notify(warning, Theme::ORANGE) }
+        @session.notice.try { |notice| notify(notice, Theme::ORANGE) }
       end
 
       def vim_mode? : Bool
@@ -37,8 +35,8 @@ module FanGui
 
       def state : ScreenState
         ScreenState.new(chip: @chip, demo: @demo, vim_mode: vim_mode?, curve: @curve,
-          selected: @selected, controller: @controller, command: @command,
-          notice: @notice, help: help?)
+          selected: @selected, status: @session.status, daemon: @session.daemon?,
+          command: @command, notice: @notice, help: help?)
       end
 
       # Drops the notice once it has been on screen long enough. Returns true if it did.
@@ -139,7 +137,7 @@ module FanGui
       private def curve_changed : Nil
         @config.curve = @curve.levels.dup
         save
-        @controller.poke
+        @session.curve_changed(@curve.levels.dup).try { |error| notify(error, Theme::RED) }
       end
 
       private def save : Nil

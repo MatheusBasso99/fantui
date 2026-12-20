@@ -112,4 +112,51 @@ describe FanGui::Controller do
     FanGui::Controller.rate_limited(3000.0, 1000.0, 600.0).should eq(2400.0)
     FanGui::Controller.rate_limited(1000.0, 1200.0, 600.0).should eq(1200.0)
   end
+
+  describe "fangui stop / start" do
+    it "hands the fans back while stopped and keeps the curve" do
+      levels = [nil, nil, nil, 30, 30, 30, 30, 30, 30] of Int32?
+      backend, controller = controller(55.0, levels)
+      controller.tick
+      backend.value("F0Md").should eq(1.0)
+
+      controller.deactivate
+      controller.active?.should be_false
+      controller.state.should eq(FanGui::Controller::State::Stopped)
+      backend.value("F0Md").should eq(0.0)
+      controller.tick
+      controller.state.should eq(FanGui::Controller::State::Stopped)
+      backend.value("F0Md").should eq(0.0)
+      controller.status.curve.should eq(levels)
+
+      controller.activate
+      controller.tick
+      controller.state.should eq(FanGui::Controller::State::Curve)
+      backend.value("F0Md").should eq(1.0)
+    end
+
+    it "applies a replaced curve" do
+      backend, controller = controller(55.0) # 60°C column: 20% by default
+      controller.tick
+      controller.level.should eq(20)
+      controller.replace_curve([nil, nil, nil, nil, nil, nil, nil, nil, nil] of Int32?)
+      controller.tick
+      controller.state.should eq(FanGui::Controller::State::Auto)
+      backend.value("F0Md").should eq(0.0)
+    end
+  end
+
+  it "round-trips its status through JSON (what the daemon sends)" do
+    _, controller = controller(55.0)
+    controller.tick
+    status = FanGui::Status.from_json(controller.status.to_json)
+    status.state.should eq(controller.state)
+    status.active_column.should eq(controller.active_column)
+    status.level.should eq(20)
+    status.curve.should eq(FanGui::Curve::DEFAULT)
+    status.fans.first.max.should eq(4900.0)
+    status.temperatures.control.should eq(controller.temperatures.control)
+    status.targets.should eq(controller.targets)
+    status.can_write?.should be_true
+  end
 end

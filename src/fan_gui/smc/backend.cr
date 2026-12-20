@@ -23,7 +23,8 @@ module FanGui
       abstract def key_info(key : String) : KeyInfo
       abstract def read(key : String) : Bytes
       abstract def write(key : String, bytes : Bytes) : Nil
-      abstract def keys : Array(String)
+      # Keys whose name starts with `prefix` (e.g. 'T' for temperatures).
+      abstract def keys(prefix : Char) : Array(String)
       abstract def close : Nil
 
       def key?(key : String) : Bool

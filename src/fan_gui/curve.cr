@@ -55,6 +55,11 @@ module FanGui
       @levels = DEFAULT.dup
     end
 
+    def replace(levels : Array(Int32?)) : Nil
+      raise ArgumentError.new("invalid curve: #{levels}") unless Curve.valid?(levels)
+      @levels = levels.dup
+    end
+
     # The column a temperature falls in. Pass the column currently in use
     # to apply hysteresis when the temperature is going down.
     def column_for(temperature : Float64, current : Int32? = nil) : Int32

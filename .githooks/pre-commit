@@ -12,5 +12,5 @@ fi
 echo "pre-commit: ameba"
 bin/ameba --no-color
 
-echo "pre-commit: crystal spec"
-crystal spec --no-color
+echo "pre-commit: crystal spec -Dwithout_mt"
+crystal spec -Dwithout_mt --no-color  # same scheduler as the shipped binary

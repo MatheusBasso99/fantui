@@ -1,8 +1,8 @@
 # fangui
 
-Curva de ventoinha pré-definida para Macs Apple Silicon (M1–M5), direto no terminal,
-no estilo do `mactop`. A lógica de SMC e o visual vêm do
-[CurveFan](https://github.com/BeastOrange/CurveFan), portados para Crystal.
+A predefined fan curve for Apple Silicon Macs (M1–M5), right in the terminal,
+in the style of `mactop`. The SMC logic and the look come from
+[CurveFan](https://github.com/BeastOrange/CurveFan), ported to Crystal.
 
 ```
   fangui  Apple M4 · 1 fan · 1000–4900 RPM                                           CURVE 20%
@@ -37,62 +37,98 @@ Auto ┤━━━━○━━━━━━━━○━━━━━━━━━◉
  ←/→ temperature   ↑/↓ power   / command   q quit
 ```
 
-## Como funciona
+## How it works
 
-- **Eixo X — temperatura:** `<30°C`, `40°C`, `50°C`, … `100°C`, `100°C<`. A coluna
-  `N°C` vale para temperaturas entre `N-10` e `N` (ex.: `40°C` = 30–40°C).
-- **Eixo Y — potência:** `Auto`, `10%`, `20%` … `100%`.
-  - `Auto` = o macOS controla a ventoinha naquela faixa (fangui não mexe em nada).
-  - `10–100%` = fração da faixa de RPM da ventoinha (0% = mínimo, 100% = máximo;
-    num M4 com 1000–4900 RPM, 30% = 2170 RPM).
-- **Temperatura da curva:** a mais quente entre a média da CPU e a média da GPU,
-  suavizada (no máximo 3°C/s, como no CurveFan). Para descer de coluna, a temperatura
-  precisa cair 2°C abaixo do limite (histerese), para a ventoinha não ficar oscilando.
-- **RPM:** muda no máximo 600 RPM/s em direção ao alvo (como no CurveFan).
+- **X axis — temperature:** `<30°C`, `40°C`, `50°C`, … `100°C`, `100°C<`. The
+  `N°C` column covers temperatures from `N-10` to `N` (e.g. `40°C` = 30–40°C).
+- **Y axis — fan power:** `Auto`, `10%`, `20%` … `100%`.
+  - `Auto` = macOS controls the fan in that range (fangui touches nothing).
+  - `10–100%` = a fraction of the fan's RPM range (0% = minimum, 100% =
+    maximum; on an M4 with 1000–4900 RPM, 30% = 2170 RPM).
+- **Curve temperature:** the hotter of the CPU average and the GPU average,
+  smoothed (at most 3°C/s, as in CurveFan). To drop to a lower column, the
+  temperature has to fall 2°C below the threshold (hysteresis), so the fan does
+  not keep switching back and forth.
+- **RPM:** moves toward the target by at most 600 RPM/s (as in CurveFan).
 
-Os sensores são descobertos lendo todas as chaves do SMC (`Tp*`/`Te*` = CPU,
-`Tg*` = GPU, `Tm*` = memória), então funciona do M1 ao M5 sem tabela por chip.
+Sensors are found by reading every SMC key (`Tp*`/`Te*` = CPU, `Tg*` = GPU,
+`Tm*` = memory), so it works from M1 to M5 without a per-chip table.
 
-## Instalação
+## Installation
 
-Requisitos: Mac Apple Silicon e [Crystal](https://crystal-lang.org) ≥ 1.22.3
-(`brew install crystal`).
+Requirements: an Apple Silicon Mac (M1–M5).
 
-```sh
-make install          # compila em release e instala em ~/.local/bin/fangui
-make install PREFIX=/usr/local   # (com sudo) para instalar em /usr/local/bin
-```
-
-## Uso
+**Homebrew** (from the project's tap):
 
 ```sh
-sudo fangui       # controla a ventoinha (escrever no SMC exige root)
-fangui            # só monitora: edita a curva e mostra o que faria
-fangui --demo     # hardware simulado — nada é lido nem escrito no SMC
+brew install OWNER/fangui/fangui
+sudo fangui install      # once: installs the background daemon
 ```
 
-### Teclas
+**From source** (needs [Crystal](https://crystal-lang.org) ≥ 1.22.3 —
+`brew install crystal`):
 
-| Ação                        | Normal          | Modo vim               |
-| --------------------------- | --------------- | ---------------------- |
-| Temperatura anterior/próxima | `←` / `→`       | `h` / `l` (e setas)    |
-| Mais / menos potência        | `↑` / `↓`       | `k` / `j` (e setas)    |
-| Primeira / última coluna     | `Home` / `End`  | `0` / `$`              |
-| Linha de comando             | `/`             | `/` ou `:`             |
-| Ajuda                        | `?`             | `?`                    |
-| Sair                         | `q`, `Ctrl+C`   | `q`, `:q`              |
+```sh
+make install             # builds and installs ~/.local/bin/fangui
+sudo ~/.local/bin/fangui install
+```
 
-### Comandos
+`sudo fangui install` is the **only** command that needs `sudo`. It copies the
+binary to `/Library/PrivilegedHelperTools/fangui` and registers a LaunchDaemon
+(`/Library/LaunchDaemons/fangui.daemon.plist`) that applies the curve all the
+time, including after a reboot. On the first install it starts from the curve
+you have already edited. After updating fangui (`brew upgrade`, or `git pull` +
+`make install`), run `sudo fangui install` again; the editor warns you when the
+daemon is a different version.
 
-| Comando  | O que faz                                                           |
-| -------- | ------------------------------------------------------------------- |
-| `/vim`   | liga/desliga o modo vim — mostra `vim mode (activated)` / `(deactivated)` e fica salvo |
-| `/reset` | volta a curva padrão                                                |
-| `/help`  | mostra a ajuda                                                      |
-| `/quit`  | sai (`/q`, `:q`, `:wq` também)                                      |
+To remove it:
 
-Cada alteração da curva é salva na hora em `~/.config/fangui/config.json`
-(com `sudo`, continua sendo o arquivo do seu usuário):
+```sh
+sudo fangui uninstall    # removes the daemon and hands the fans back to macOS
+brew uninstall fangui    # or: make uninstall
+```
+
+## Usage
+
+```sh
+fangui           # opens the editor and turns the curve on; after you quit (q) it keeps running
+fangui stop      # hands the fans back to macOS until the next `fangui` or `fangui start`
+fangui start     # turns the curve back on without opening the editor
+fangui status    # what the daemon is doing (temperature, column, RPM)
+fangui --demo    # simulated hardware — nothing is read from or written to the SMC
+```
+
+None of these need `sudo`: the editor only talks to the daemon over a socket.
+`fangui stop` is remembered: after a reboot the fans stay with macOS until you
+run `fangui` or `fangui start`.
+
+Without the daemon installed, `fangui` only monitors (it shows what the curve
+would do), and `sudo fangui` controls the fan only while the editor is open (as
+in v0.1).
+
+### Keys
+
+| Action                         | Normal          | Vim mode                 |
+| ------------------------------ | --------------- | ------------------------ |
+| Previous / next temperature    | `←` / `→`       | `h` / `l` (and arrows)   |
+| More / less fan power          | `↑` / `↓`       | `k` / `j` (and arrows)   |
+| First / last column            | `Home` / `End`  | `0` / `$`                |
+| Command line                   | `/`             | `/` or `:`               |
+| Help                           | `?`             | `?`                      |
+| Quit                           | `q`, `Ctrl+C`   | `q`, `:q`                |
+
+### Commands
+
+| Command  | What it does                                                                         |
+| -------- | ------------------------------------------------------------------------------------ |
+| `/vim`   | turns vim mode on/off — shows `vim mode (activated)` / `(deactivated)`, and is saved |
+| `/reset` | restores the default curve                                                           |
+| `/help`  | shows the help                                                                       |
+| `/quit`  | quits (also `/q`, `:q`, `:wq`)                                                       |
+
+Every change to the curve goes straight to the daemon
+(`/Library/Application Support/fangui/state.json`) and is also saved in
+`~/.config/fangui/config.json`, along with vim mode:
 
 ```json
 {
@@ -101,54 +137,85 @@ Cada alteração da curva é salva na hora em `~/.config/fangui/config.json`
 }
 ```
 
-`null` = Auto; os números são a potência em % para `<30°C` … `100°C<`.
+`null` = Auto; the numbers are the fan power in % for `<30°C` … `100°C<`.
 
-## Segurança
+## Safety
 
-Controle manual de ventoinha tem risco térmico. O fangui devolve a ventoinha ao
-macOS (modo automático) sempre que:
+Manual fan control carries a thermal risk. fangui hands the fan back to macOS
+(automatic mode) whenever:
 
-- você sai (`q`, `Ctrl+C`, `/quit`), o terminal é fechado (`SIGHUP`) ou o processo
-  recebe `SIGTERM`/`SIGINT`;
-- a coluna atual está em `Auto`;
-- a temperatura passa de **105°C** (thermal guard);
-- os sensores não respondem ou o SMC dá erro.
+- you run `fangui stop` or `sudo fangui uninstall`;
+- the current column is `Auto`;
+- the temperature goes above **105°C** (thermal guard);
+- the sensors stop answering or the SMC returns an error;
+- the daemon is terminated (`SIGTERM`/`SIGINT`/`SIGHUP`, e.g. when the Mac
+  shuts down).
 
-A curva só é aplicada **enquanto o fangui está aberto**. Se o processo for morto
-com `kill -9`, a ventoinha fica no último valor até o Mac dormir/reiniciar —
-abra e feche o fangui (`sudo fangui`, depois `q`) para devolvê-la ao macOS.
+If the daemon crashes or is killed, launchd restarts it within ~10 s
+(`KeepAlive`), and it picks the curve back up (or stays stopped, if you had run
+`fangui stop`). The log is `/var/log/fangui.log`, one line per state change.
 
-## Desenvolvimento
+The daemon runs as root, so:
+
+- the socket `/var/run/fangui.sock` only accepts root and the user logged in at
+  the Mac's screen (checked with `getpeereid`, like CurveFan's
+  `isAuthorizedPeer`); anyone else gets `not allowed`;
+- libgc and pcre2 are linked statically: the binary only loads libraries that
+  ship with macOS (`/usr/lib`, `/System`), never from `/opt/homebrew`, which
+  the user can write to. `fangui install` checks this with `otool -L` and
+  refuses to install otherwise;
+- the helper lives in `/Library/PrivilegedHelperTools`, owned by root, not in
+  Homebrew's directory;
+- user files (`~/.config/fangui`) are read and written with the user's
+  privileges, even under `sudo`.
+
+## Memory
+
+The daemon is tuned for low RAM use: a steady **~3.2 MB** (the "Memory" column
+in Activity Monitor), 1 thread and ~0.25% of one core. The first version
+reached 7 MB after 5 minutes, still growing, with 11 threads. For comparison,
+an empty Crystal program takes 2 MB and `/bin/sleep` takes 1 MB. Method,
+hypotheses tested and results: [`bench/README.md`](bench/README.md).
+
+## Development
 
 ```sh
-make setup    # shards install + compila bin/ameba + ativa o hook de pre-commit
+make setup    # shards install + builds bin/ameba + enables the pre-commit hook
 make check    # ameba + crystal spec
-make demo     # roda com hardware simulado
+make demo     # runs on simulated hardware
+bench/daemon_memory.sh -m real -l poll -d 300   # daemon RAM benchmark
 ```
 
-O hook `.githooks/pre-commit` roda o [Ameba](https://github.com/crystal-ameba/ameba)
-(config em `.ameba.yml`) e os specs antes de cada commit; o commit é bloqueado se
-algum falhar.
+The `.githooks/pre-commit` hook runs [Ameba](https://github.com/crystal-ameba/ameba)
+(configured in `.ameba.yml`) and the specs before every commit; the commit is
+blocked if either fails.
 
-Estrutura:
+Layout:
 
 ```
-src/fangui.cr               entrada do comando `fangui`
-src/fan_gui/smc/            acesso ao AppleSMC via IOKit + simulador (--demo/specs)
-src/fan_gui/hardware.cr     ventoinhas, sensores, unlock/restore do modo manual
-src/fan_gui/curve.cr        curva em degraus (colunas de temperatura × níveis)
-src/fan_gui/controller.cr   aplica a curva a cada segundo, devolve ao macOS
+src/fangui.cr               entry point of the `fangui` command
+src/fan_gui/smc/            AppleSMC access over IOKit + simulator (--demo/specs)
+src/fan_gui/hardware.cr     fans, sensors, manual-mode unlock/restore
+src/fan_gui/curve.cr        step curve (temperature columns × levels)
+src/fan_gui/controller.cr   applies the curve every second, hands back to macOS
+src/fan_gui/daemon/         daemon (socket, state, launchd install/uninstall)
 src/fan_gui/config.cr       ~/.config/fangui/config.json
-src/fan_gui/tui/            terminal raw, teclas, canvas, cores
-src/fan_gui/ui/             tela, gráfico, app (teclas/comandos), loop
+src/fan_gui/tui/            raw terminal, keys, canvas, colors
+src/fan_gui/ui/             screen, chart, app (keys/commands), session, loop
+bench/                      daemon memory benchmark
+packaging/homebrew/         Homebrew formula (for the tap)
 ```
 
-## Créditos
+To publish on Homebrew, follow the instructions at the top of
+`packaging/homebrew/fangui.rb` (a `homebrew-fangui` repository, plus the
+release's `url` and `sha256`).
 
-Acesso ao SMC, decodificação, sequência de unlock/restore, limites de variação e
-estética portados do [CurveFan](https://github.com/BeastOrange/CurveFan) (MIT) —
-veja `THIRD_PARTY_NOTICES.md`.
+## Credits
 
-## Licença
+SMC access, decoding, the unlock/restore sequence, rate limits and the look are
+ported from [CurveFan](https://github.com/BeastOrange/CurveFan) (MIT) — see
+`THIRD_PARTY_NOTICES.md`.
+
+## License
 
 MIT — Matheus Basso.

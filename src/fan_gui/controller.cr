@@ -18,6 +18,7 @@ module FanGui
       NoSensors # no temperature: macOS controls the fans
       NoFans    # fanless Mac (e.g. MacBook Air)
       Error     # SMC error: macOS controls the fans
+      Stopped   # `fangui stop`: macOS controls the fans until `fangui start`
     end
 
     getter fans = [] of Fan
@@ -28,6 +29,8 @@ module FanGui
     getter error : String?
     getter targets = {} of Int32 => Float64
     getter? can_write : Bool
+    # False after `fangui stop`: the curve is kept but not applied.
+    getter? active = true
 
     @controlled = Set(Int32).new
     @stopped = false
@@ -44,6 +47,40 @@ module FanGui
 
     def controlling? : Bool
       @state.curve?
+    end
+
+    # Applies the curve again (`fangui start`, or when the editor opens).
+    def activate : Nil
+      @active = true
+      poke
+    end
+
+    # Hands the fans back to macOS right away and keeps them there (`fangui stop`).
+    def deactivate : Nil
+      @active = false
+      hand_back(State::Stopped)
+      poke
+    end
+
+    def replace_curve(levels : Array(Int32?)) : Nil
+      @curve.replace(levels)
+      poke
+    end
+
+    def status : Status
+      Status.new.tap do |status|
+        status.active = active?
+        status.state = @state
+        status.fans = @fans
+        status.temperatures = @temperatures
+        status.effective_temperature = @effective_temperature
+        status.active_column = @active_column
+        status.level = level
+        status.targets = @targets.dup
+        status.curve = @curve.levels.dup
+        status.error = @error
+        status.can_write = can_write?
+      end
     end
 
     # Runs `tick` every second (or sooner after `poke`) until `shutdown`.
@@ -85,13 +122,15 @@ module FanGui
 
       if @fans.empty?
         hand_back(State::NoFans)
+      elsif !active?
+        hand_back(State::Stopped)
       elsif !can_write?
         @state = State::Monitor
       elsif raw >= THERMAL_GUARD
         hand_back(State::Guard)
       elsif level = @curve[column]
         drive(level, interval)
-        @state = State::Curve unless @stopped
+        @state = State::Curve if running?
         @fans = @hardware.fans # show the mode/target just written
       else
         hand_back(State::Auto)
@@ -121,19 +160,24 @@ module FanGui
 
     private def drive(level : Int32, interval : Float64) : Nil
       @fans.each do |fan|
-        return if @stopped
+        return unless running?
         # Also re-takes the fan after sleep, when the SMC resets it to auto.
         unless fan.mode.manual? && @controlled.includes?(fan.index)
           @controlled << fan.index
           @hardware.unlock(fan.index)
         end
-        return if @stopped # unlock may have waited for the SMC
+        # unlock may have waited for the SMC, and `stop` may have come meanwhile
+        return release_all unless running?
 
         goal = Curve.rpm_for(level, fan.min, fan.max)
         current = @targets[fan.index]? || fan.actual.clamp(fan.min, fan.max)
         step = Controller.rate_limited(current, goal, MAX_RPM_CHANGE_PER_SECOND * interval)
         @targets[fan.index] = @hardware.set_target(fan.index, step)
       end
+    end
+
+    private def running? : Bool
+      !@stopped && active?
     end
 
     private def hand_back(state : State) : Nil
@@ -156,6 +200,28 @@ module FanGui
       seconds = @last_tick.try { |last| (now - last).total_seconds } || 1.0
       @last_tick = now
       seconds.clamp(0.1, 2.0)
+    end
+  end
+
+  # A snapshot of what the controller is doing: what the editor draws and
+  # what the daemon sends to `fangui` and `fangui status`.
+  class Status
+    include JSON::Serializable
+
+    property version : String = VERSION
+    property? active : Bool = true
+    property state : Controller::State = Controller::State::Monitor
+    property fans : Array(Fan) = [] of Fan
+    property temperatures : Temperatures = Temperatures.new(nil, nil, nil, nil)
+    property effective_temperature : Float64?
+    property active_column : Int32?
+    property level : Int32?
+    property targets : Hash(Int32, Float64) = {} of Int32 => Float64
+    property curve : Array(Int32?) = Curve::DEFAULT.dup
+    property error : String?
+    property? can_write : Bool = false
+
+    def initialize
     end
   end
 end

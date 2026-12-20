@@ -9,7 +9,8 @@ module FanGui
       vim_mode : Bool,
       curve : Curve,
       selected : Int32,
-      controller : Controller,
+      status : Status,
+      daemon : Bool,
       command : String?,
       notice : Notice?,
       help : Bool
@@ -39,15 +40,15 @@ module FanGui
         chart.draw(ChartView::Frame.new(
           curve: @state.curve,
           selected: @state.selected,
-          active_column: controller.active_column,
-          temperature: controller.effective_temperature,
+          active_column: status.active_column,
+          temperature: status.effective_temperature,
         ))
         draw_footer(w, h)
         draw_help(w, h) if @state.help
       end
 
-      private def controller : Controller
-        @state.controller
+      private def status : Status
+        @state.status
       end
 
       private def draw_too_small(w : Int32, h : Int32) : Nil
@@ -59,13 +60,14 @@ module FanGui
 
       private def draw_title(w : Int32) : Nil
         x = @canvas.text(1, 0, " fangui ", Style.new(fg: Theme::INK, bg: Theme::ACCENT, bold: true))
-        fans = controller.fans
+        fans = status.fans
         info = " #{@state.chip} · #{fans.size} fan#{fans.size == 1 ? "" : "s"}"
         fans.first?.try { |fan| info += " · #{fan.min.round.to_i}–#{fan.max.round.to_i} RPM" }
         @canvas.text(x, 0, info, Theme.fg(Theme::SECONDARY))
 
         pills = [] of {String, RGB}
         pills << {" DEMO ", Theme::PURPLE} if @state.demo
+        pills << {" DAEMON ", Theme::PURPLE} if @state.daemon
         pills << {" VIM ", Theme::PURPLE} if @state.vim_mode
         pills << {" #{state_label} ", state_color}
         right = w - 1
@@ -78,22 +80,23 @@ module FanGui
 
       # CurveFan's control-state tints: green = macOS, blue = curve, orange/red = attention.
       private def state_color : RGB
-        case controller.state
+        case status.state
         when .curve?              then Theme::ACCENT
-        when .auto?               then Theme::GREEN
+        when .auto?, .stopped?    then Theme::GREEN
         when .monitor?, .no_fans? then Theme::ORANGE
         else                           Theme::RED
         end
       end
 
       private def state_label : String
-        case controller.state
-        when .curve?      then "CURVE #{Curve.level_label(controller.level)}"
+        case status.state
+        when .curve?      then "CURVE #{Curve.level_label(status.level)}"
         when .auto?       then "AUTO · macOS"
         when .monitor?    then "MONITOR"
         when .guard?      then "THERMAL GUARD"
         when .no_sensors? then "NO SENSORS"
         when .no_fans?    then "NO FANS"
+        when .stopped?    then "STOPPED · macOS"
         else                   "ERROR"
         end
       end
@@ -112,7 +115,7 @@ module FanGui
       end
 
       private def draw_fan_card(x : Int32, w : Int32) : Nil
-        fans = controller.fans
+        fans = status.fans
         if fans.empty?
           @canvas.text(x + 2, 2, "No fan detected", Theme.fg(Theme::ORANGE))
           @canvas.text(x + 2, 3, "nothing to control", Theme.fg(Theme::SECONDARY))
@@ -148,11 +151,11 @@ module FanGui
       end
 
       private def draw_temperature_card(x : Int32) : Nil
-        temps = controller.temperatures
+        temps = status.temperatures
         row(x, 2, "CPU", temps.cpu, temps.cpu_max.try { |max| "max #{max.round.to_i}°" })
         row(x, 3, "GPU", temps.gpu)
         row(x, 4, "Memory", temps.memory)
-        row(x, 5, "Curve", controller.effective_temperature, "smoothed")
+        row(x, 5, "Curve", status.effective_temperature, "smoothed")
       end
 
       private def row(x : Int32, y : Int32, label : String, value : Float64?, extra : String? = nil) : Nil
@@ -168,15 +171,15 @@ module FanGui
         @canvas.text(x + 10, 2, state_description, Theme.fg(state_color, bold: true))
 
         @canvas.text(x + 2, 3, "Now", label)
-        if column = controller.active_column
-          now = "#{Curve.label(column)} → #{Curve.level_label(controller.level)}"
+        if column = status.active_column
+          now = "#{Curve.label(column)} → #{Curve.level_label(status.level)}"
           @canvas.text(x + 10, 3, now, Theme.fg(Theme::TEXT))
         else
           @canvas.text(x + 10, 3, "—", label)
         end
 
         @canvas.text(x + 2, 4, "Target", label)
-        targets = controller.targets.values
+        targets = status.targets.values
         target = targets.empty? ? "— (macOS)" : targets.map { |rpm| "#{rpm.round.to_i}" }.join(" / ") + " RPM"
         @canvas.text(x + 10, 4, target, Theme.fg(Theme::TEXT))
 
@@ -187,14 +190,15 @@ module FanGui
       end
 
       private def state_description : String
-        case controller.state
+        case status.state
         when .curve?      then "fangui curve"
         when .auto?       then "macOS automatic"
-        when .monitor?    then "monitor only (sudo fangui)"
+        when .monitor?    then "monitor only (sudo fangui install)"
         when .guard?      then "≥#{Controller::THERMAL_GUARD.to_i}°C, macOS"
         when .no_sensors? then "no temperature, macOS"
         when .no_fans?    then "fanless Mac"
-        else                   controller.error || "SMC error, macOS"
+        when .stopped?    then "stopped (fangui start)"
+        else                   status.error || "SMC error, macOS"
         end
       end
 
@@ -207,14 +211,15 @@ module FanGui
           @canvas.text(w - hint.size - 1, line, hint, Theme.fg(Theme::SECONDARY)) if x + hint.size + 4 < w
         elsif notice = @state.notice
           @canvas.text(1, line, notice.text, Theme.fg(notice.color, bold: true))
-        elsif error = controller.error
+        elsif error = status.error
           @canvas.text(1, line, error[0, w - 2], Theme.fg(Theme::RED))
         end
 
+        quit = @state.daemon ? "quit (curve keeps running)" : "quit"
         keys = if @state.vim_mode
-                 [{"h/l", "temperature"}, {"k/j", "power"}, {"0/$", "first/last"}, {": /", "command"}, {"q", "quit"}]
+                 [{"h/l", "temperature"}, {"k/j", "power"}, {"0/$", "first/last"}, {": /", "command"}, {"q", quit}]
                else
-                 [{"←/→", "temperature"}, {"↑/↓", "power"}, {"/", "command"}, {"q", "quit"}]
+                 [{"←/→", "temperature"}, {"↑/↓", "power"}, {"/", "command"}, {"q", quit}]
                end
         x = 1
         keys.each do |key, action|

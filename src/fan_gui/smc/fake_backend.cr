@@ -49,8 +49,8 @@ module FanGui
         @values[key] = value
       end
 
-      def keys : Array(String)
-        @types.keys
+      def keys(prefix : Char) : Array(String)
+        @types.keys.select(&.starts_with?(prefix))
       end
 
       def close : Nil

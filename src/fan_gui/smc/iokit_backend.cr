@@ -36,15 +36,13 @@ module FanGui
       end
 
       def read(key : String) : Bytes
-        info = key_info(key)
-        raise Error.new("SMC key '#{key}' is larger than 32 bytes") if info.size > 32
+        read_raw(key) { |bytes, _| bytes.dup }
+      end
 
-        input = LibIOKit::SMCParam.new
-        input.key = Decoder.fourcc(key)
-        input.key_info.data_size = info.size.to_u32
-        input.data8 = LibIOKit::SMC_CMD_READ_BYTES
-        output = call(input, key)
-        output.bytes.to_slice[0, info.size].dup
+      # Decodes straight from the driver's reply, without copying the bytes:
+      # this runs ~80 times a second in the daemon.
+      def read_value(key : String) : Float64
+        read_raw(key) { |bytes, type| Decoder.decode(type, bytes) }
       end
 
       def write(key : String, bytes : Bytes) : Nil
@@ -61,19 +59,21 @@ module FanGui
         call(input, key, writing: true)
       end
 
-      # Every key the SMC exposes (about 1-2k on Apple Silicon).
-      def keys : Array(String)
-        count = Decoder.decode("ui32", read("#KEY")).to_i
-        Array(String).new(count).tap do |list|
-          count.times do |index|
-            input = LibIOKit::SMCParam.new
-            input.data8 = LibIOKit::SMC_CMD_READ_INDEX
-            input.data32 = index.to_u32
-            list << Decoder.from_fourcc(call(input, "##{index}").key)
-          rescue Error
-            next
-          end
+      # The SMC has 1-2k keys; only names starting with `prefix` become
+      # Strings, the rest is skipped by comparing the four-char code.
+      def keys(prefix : Char) : Array(String)
+        count = read_value("#KEY").to_i
+        list = [] of String
+        count.times do |index|
+          input = LibIOKit::SMCParam.new
+          input.data8 = LibIOKit::SMC_CMD_READ_INDEX
+          input.data32 = index.to_u32
+          code = call(input, nil).key
+          list << Decoder.from_fourcc(code) if (code >> 24) == prefix.ord
+        rescue Error
+          next
         end
+        list
       end
 
       def close : Nil
@@ -82,7 +82,21 @@ module FanGui
         @conn = 0_u32
       end
 
-      private def call(input : LibIOKit::SMCParam, key : String, writing = false) : LibIOKit::SMCParam
+      private def read_raw(key : String, &)
+        info = key_info(key)
+        raise Error.new("SMC key '#{key}' is larger than 32 bytes") if info.size > 32
+
+        input = LibIOKit::SMCParam.new
+        input.key = Decoder.fourcc(key)
+        input.key_info.data_size = info.size.to_u32
+        input.data8 = LibIOKit::SMC_CMD_READ_BYTES
+        output = call(input, key)
+        bytes = output.bytes
+        yield bytes.to_slice[0, info.size], info.type
+      end
+
+      # `key` only names the key in error messages (nil while enumerating).
+      private def call(input : LibIOKit::SMCParam, key : String?, writing = false) : LibIOKit::SMCParam
         raise Error.new("SMC connection is closed") if @conn == 0
 
         output = LibIOKit::SMCParam.new
@@ -96,15 +110,15 @@ module FanGui
         when LibIOKit::KERN_SUCCESS
           # fall through to the SMC result code
         when LibIOKit::IO_RETURN_NOT_PRIVILEGED, LibIOKit::IO_RETURN_NOT_PERMITTED
-          raise PermissionDenied.new(key)
+          raise PermissionDenied.new(key || "?")
         else
           raise Error.new("IOConnectCall failed for '#{key}': 0x#{result.to_u32!.to_s(16)}")
         end
 
         case output.result
         when 0                                      then output
-        when LibIOKit::SMC_RESULT_KEY_NOT_FOUND     then raise KeyNotFound.new(key)
-        when LibIOKit::SMC_RESULT_PERMISSION_DENIED then raise PermissionDenied.new(key)
+        when LibIOKit::SMC_RESULT_KEY_NOT_FOUND     then raise KeyNotFound.new(key || "?")
+        when LibIOKit::SMC_RESULT_PERMISSION_DENIED then raise PermissionDenied.new(key || "?")
         else
           raise Error.new("SMC returned code #{output.result} for '#{key}'#{" (write)" if writing}")
         end

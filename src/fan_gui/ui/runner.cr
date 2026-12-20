@@ -1,6 +1,6 @@
 module FanGui
   module UI
-    # The interactive loop: terminal in, frames out, controller in the background.
+    # The interactive loop: terminal in, frames out, session in the background.
     class Runner
       include TUI
 
@@ -14,8 +14,7 @@ module FanGui
       @finished = false
       @fatal : String?
 
-      def initialize(@app : App, @controller : Controller, @hardware : Hardware,
-                     @terminal : Terminal = Terminal.new)
+      def initialize(@app : App, @session : Session, @terminal : Terminal = Terminal.new)
         @truecolor = Theme.truecolor?
       end
 
@@ -24,7 +23,7 @@ module FanGui
         trap_signals
         @terminal.enter
         spawn(name: "fangui-input") { read_input }
-        spawn(name: "fangui-controller") { drive_fans }
+        spawn(name: "fangui-session") { follow_session }
 
         until @app.quit?
           render
@@ -43,10 +42,9 @@ module FanGui
       def finish : Nil
         return if @finished
         @finished = true
-        @controller.shutdown
+        @session.finish
         @terminal.leave
-        @hardware.smc.close
-        @fatal.try { |message| STDERR.puts "fangui: #{message}" }
+        (@fatal || @session.farewell).try { |message| STDERR.puts message }
       end
 
       private def handle(event : Key | Event) : Nil
@@ -75,12 +73,12 @@ module FanGui
         @events.send(Event::Quit)
       end
 
-      private def drive_fans : Nil
-        @controller.run { notify(Event::Tick) }
+      private def follow_session : Nil
+        @session.run { notify(Event::Tick) }
       rescue ex
         # Never leave the fans in manual mode because of a bug.
-        @controller.shutdown
-        @fatal = "fan control stopped: #{ex.message}"
+        @session.finish
+        @fatal = "fangui: stopped: #{ex.message}"
         notify(Event::Quit)
       end
 

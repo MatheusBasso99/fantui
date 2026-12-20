@@ -1,3 +1,5 @@
+require "json"
+
 module FanGui
   lib LibSysctl
     fun sysctlbyname(name : LibC::Char*, oldp : Void*, oldlenp : LibC::SizeT*,
@@ -13,6 +15,8 @@ module FanGui
 
   record Fan, index : Int32, actual : Float64, min : Float64, max : Float64,
     target : Float64, mode : FanMode do
+    include JSON::Serializable
+
     # Where the current speed sits inside the fan's range, 0.0..1.0.
     def ratio : Float64
       return 0.0 if max <= min
@@ -21,6 +25,8 @@ module FanGui
   end
 
   record Temperatures, cpu : Float64?, cpu_max : Float64?, gpu : Float64?, memory : Float64? do
+    include JSON::Serializable
+
     # The temperature the fan curve follows: the hotter of the CPU and GPU averages.
     def control : Float64?
       [cpu, gpu].compact.max?
@@ -41,7 +47,11 @@ module FanGui
     getter gpu_keys = [] of String
     getter memory_keys = [] of String
 
+    # Key names per fan, built once (the daemon reads them every second).
+    record FanKeys, actual : String, min : String, max : String, target : String
+
     @mode_keys = {} of Int32 => String
+    @fan_keys = {} of Int32 => FanKeys
     @ftst : Bool?
 
     def self.chip_name : String
@@ -71,23 +81,25 @@ module FanGui
     end
 
     def fan(index : Int32) : Fan
+      keys = fan_keys(index)
       Fan.new(
         index: index,
-        actual: @smc.read_value("F#{index}Ac"),
-        min: @smc.read_value("F#{index}Mn"),
-        max: @smc.read_value("F#{index}Mx"),
-        target: @smc.read_value("F#{index}Tg"),
+        actual: @smc.read_value(keys.actual),
+        min: @smc.read_value(keys.min),
+        max: @smc.read_value(keys.max),
+        target: @smc.read_value(keys.target),
         mode: FanMode.from_value?(@smc.read_value(mode_key(index)).to_i) || FanMode::Auto,
       )
     end
 
+    # Averages computed on the fly: no arrays, no garbage per reading.
     def temperatures : Temperatures
-      cpu = readings(@cpu_keys)
+      cpu = summarize(@cpu_keys)
       Temperatures.new(
-        cpu: average(cpu),
-        cpu_max: cpu.max?,
-        gpu: average(readings(@gpu_keys)),
-        memory: average(readings(@memory_keys)),
+        cpu: cpu.average,
+        cpu_max: cpu.max,
+        gpu: summarize(@gpu_keys).average,
+        memory: summarize(@memory_keys).average,
       )
     end
 
@@ -111,11 +123,14 @@ module FanGui
 
     # Writes a target RPM, clamped to the fan's own range.
     def set_target(index : Int32, rpm : Float64) : Float64
-      min = @smc.read_value("F#{index}Mn")
-      max = @smc.read_value("F#{index}Mx")
-      clamped = rpm.clamp(min, max)
-      @smc.write_value("F#{index}Tg", clamped)
+      keys = fan_keys(index)
+      clamped = rpm.clamp(@smc.read_value(keys.min), @smc.read_value(keys.max))
+      @smc.write_value(keys.target, clamped)
       clamped
+    end
+
+    private def fan_keys(index : Int32) : FanKeys
+      @fan_keys[index] ||= FanKeys.new("F#{index}Ac", "F#{index}Mn", "F#{index}Mx", "F#{index}Tg")
     end
 
     def mode_key(index : Int32) : String
@@ -134,11 +149,11 @@ module FanGui
     # Finds every readable temperature key instead of relying on a per-chip
     # table: the key names move around between M1, M2, M3, M4 and M5.
     private def discover_sensors : Nil
-      @smc.keys.each do |key|
-        list = case key[0, 2]?
-               when "Tp", "Te" then @cpu_keys
-               when "Tg"       then @gpu_keys
-               when "Tm"       then @memory_keys
+      @smc.keys('T').each do |key|
+        list = case key[1]?
+               when 'p', 'e' then @cpu_keys
+               when 'g'      then @gpu_keys
+               when 'm'      then @memory_keys
                end
         next unless list
         next unless (value = read_sensor(key)) && SENSOR_RANGE.includes?(value)
@@ -148,8 +163,29 @@ module FanGui
       # No key enumeration: temperatures stay empty and the curve stays on Auto.
     end
 
-    private def readings(keys : Array(String)) : Array(Float64)
-      keys.compact_map { |key| read_sensor(key) }.select { |value| SENSOR_RANGE.includes?(value) }
+    private struct Summary
+      getter max : Float64?
+      @sum = 0.0
+      @count = 0
+
+      def add(value : Float64) : Nil
+        @sum += value
+        @count += 1
+        @max = (max = @max) ? Math.max(max, value) : value
+      end
+
+      def average : Float64?
+        @sum / @count if @count > 0
+      end
+    end
+
+    private def summarize(keys : Array(String)) : Summary
+      summary = Summary.new
+      keys.each do |key|
+        value = read_sensor(key)
+        summary.add(value) if value && SENSOR_RANGE.includes?(value)
+      end
+      summary
     end
 
     private def read_sensor(key : String) : Float64?
@@ -158,10 +194,6 @@ module FanGui
       @smc.read_value(key)
     rescue SMC::Error
       nil
-    end
-
-    private def average(values : Array(Float64)) : Float64?
-      values.sum / values.size unless values.empty?
     end
   end
 end

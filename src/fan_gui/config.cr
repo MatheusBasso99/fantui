@@ -22,7 +22,13 @@ module FanGui
     def initialize(@path : Path = Config.default_path)
     end
 
+    # Reads and writes happen with the rights of the user behind `sudo`
+    # (see `Privileges.as_real_user`), never as root.
     def self.load(path : Path = default_path) : Config
+      Privileges.as_real_user { read(path) }
+    end
+
+    private def self.read(path : Path) : Config
       return new(path) unless File.exists?(path)
 
       config = from_json(File.read(path))
@@ -36,15 +42,14 @@ module FanGui
       new(path).tap(&.warn("could not read #{path}: #{ex.message}"))
     end
 
-    # Writes atomically. When run through `sudo`, the file is handed back
-    # to the real user so a later run without sudo can still update it.
+    # Writes atomically (temp file + rename).
     def save : Nil
-      created = [path.parent.parent, path.parent].reject { |dir| Dir.exists?(dir) }
-      Dir.mkdir_p(path.parent)
-      temp = Path.new("#{path}.tmp")
-      File.write(temp, to_pretty_json + "\n")
-      File.rename(temp, path)
-      Config.give_back_to_sudo_user(created + [path])
+      Privileges.as_real_user do
+        Dir.mkdir_p(path.parent)
+        temp = Path.new("#{path}.tmp")
+        File.write(temp, to_pretty_json + "\n")
+        File.rename(temp, path)
+      end
     end
 
     def warn(message : String) : Nil
@@ -67,15 +72,6 @@ module FanGui
       else
         Path.home.to_s
       end
-    end
-
-    def self.give_back_to_sudo_user(paths : Array(Path)) : Nil
-      uid = ENV["SUDO_UID"]?.try(&.to_i?)
-      gid = ENV["SUDO_GID"]?.try(&.to_i?)
-      return unless uid && gid && LibC.getuid == 0
-      paths.each { |file| File.chown(file, uid, gid) }
-    rescue File::Error
-      # Not fatal: the file is still usable by root.
     end
   end
 end

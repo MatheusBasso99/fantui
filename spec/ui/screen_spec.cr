@@ -1,12 +1,14 @@
 require "../spec_helper"
 
-private def render(width : Int32, height : Int32, temperature = 57.0, vim = false, demo = false)
+private def render(width : Int32, height : Int32, temperature = 57.0, vim = false, demo = false,
+                   daemon = false, active = true)
   _, hardware = SpecHelpers.hardware(temperature: temperature)
   curve = FanGui::Curve.new
   controller = FanGui::Controller.new(hardware, curve, true)
+  controller.deactivate unless active
   controller.tick
   state = FanGui::UI::ScreenState.new(chip: "Apple M4", demo: demo, vim_mode: vim, curve: curve,
-    selected: 3, controller: controller, command: nil, notice: nil, help: false)
+    selected: 3, status: controller.status, daemon: daemon, command: nil, notice: nil, help: false)
   canvas = FanGui::TUI::Canvas.new(width, height)
   FanGui::UI::Screen.new(canvas, state).draw
   canvas.to_lines
@@ -49,5 +51,17 @@ describe FanGui::UI::Screen do
     text.should contain(" DEMO ")
     text.should contain("h/l temperature")
     text.should contain("k/j power")
+  end
+
+  it "says when the daemon drives the fans and closing keeps the curve" do
+    text = render(110, 34, daemon: true).join('\n')
+    text.should contain(" DAEMON ")
+    text.should contain("quit (curve keeps running)")
+  end
+
+  it "shows the fans handed back after fangui stop" do
+    text = render(110, 34, daemon: true, active: false).join('\n')
+    text.should contain("STOPPED · macOS")
+    text.should contain("stopped (fangui start)")
   end
 end

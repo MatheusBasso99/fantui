@@ -9,7 +9,8 @@ private def with_app(temperature = 45.0, &)
     _, hardware = SpecHelpers.hardware(temperature: temperature)
     controller = FanGui::Controller.new(hardware, curve, true)
     controller.tick
-    yield FanGui::UI::App.new(config, curve, controller, "Apple M4"), path
+    session = FanGui::UI::LocalSession.new(controller, hardware)
+    yield FanGui::UI::App.new(config, curve, session, "Apple M4"), path
   end
 end
 
